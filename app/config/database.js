@@ -1,10 +1,28 @@
 const postgres = require("postgres");
 const dns = require("dns").promises;
-const { NODE_ENV } = require("./constants");
+const {
+	DATABASE_SSL_REJECT_UNAUTHORIZED,
+	NODE_ENV,
+} = require("./constants");
+
+const parsePositiveInteger = (value, fallback) => {
+	const parsed = Number(value);
+	if (!Number.isFinite(parsed) || parsed <= 0) {
+		return fallback;
+	}
+
+	return Math.floor(parsed);
+};
 
 const createSqlClient = (connectionString) =>
 	postgres(connectionString, {
-		ssl: NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
+		ssl:
+			NODE_ENV === "production"
+				? { rejectUnauthorized: DATABASE_SSL_REJECT_UNAUTHORIZED }
+				: false,
+		max: parsePositiveInteger(process.env.DATABASE_POOL_MAX, 20),
+		connect_timeout: parsePositiveInteger(process.env.DATABASE_CONNECT_TIMEOUT_SEC, 10),
+		idle_timeout: parsePositiveInteger(process.env.DATABASE_IDLE_TIMEOUT_SEC, 20),
 	});
 
 let sql = createSqlClient(process.env.DATABASE_URL);
@@ -37,6 +55,14 @@ const createIpv6FallbackConnectionString = async () => {
 };
 
 const query = async (text, params = []) => {
+	if (typeof text !== "string" || text.trim().length === 0) {
+		throw new Error("Query text must be a non-empty string");
+	}
+
+	if (!Array.isArray(params)) {
+		throw new Error("Query parameters must be provided as an array");
+	}
+
 	const rows = await sql.unsafe(text, params);
 	return { rows };
 };

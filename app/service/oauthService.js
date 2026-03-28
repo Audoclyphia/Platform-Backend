@@ -1,4 +1,5 @@
 const { oauthConfig } = require("../config/oauth");
+const { OAUTH_FETCH_TIMEOUT_MS } = require("../config/constants");
 const { createUser, findUserByEmail, findUserById } = require("../models/User");
 const {
 	createOAuthProvider,
@@ -15,8 +16,68 @@ const createHttpError = (message, statusCode) => {
 	return error;
 };
 
+const normalizeEmail = (value) => value.trim().toLowerCase();
+
+const normalizeAndValidateUrl = (urlValue, fieldName) => {
+	try {
+		return new URL(urlValue).toString();
+	} catch (error) {
+		throw createHttpError(`${fieldName} must be a valid URL`, 400);
+	}
+};
+
+const resolveRedirectUri = ({ redirectUri, configuredRedirectUri, providerName }) => {
+	const configuredUri = normalizeAndValidateUrl(configuredRedirectUri, `${providerName} callback URL`);
+	if (!redirectUri) {
+		return configuredUri;
+	}
+
+	const providedUri = normalizeAndValidateUrl(redirectUri, `${providerName} redirectUri`);
+	if (providedUri !== configuredUri) {
+		throw createHttpError(`${providerName} redirectUri is not allowed`, 400);
+	}
+
+	return providedUri;
+};
+
+const fetchWithTimeout = async (url, options, providerName) => {
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), OAUTH_FETCH_TIMEOUT_MS);
+
+	try {
+		return await fetch(url, {
+			...options,
+			signal: controller.signal,
+		});
+	} catch (error) {
+		if (error.name === "AbortError") {
+			throw createHttpError(`${providerName} request timed out`, 504);
+		}
+
+		throw createHttpError(`Failed to communicate with ${providerName}`, 502);
+	} finally {
+		clearTimeout(timeout);
+	}
+};
+
+const parseJsonBody = async (response, providerName) => {
+	try {
+		return await response.json();
+	} catch (error) {
+		throw createHttpError(`${providerName} returned an invalid JSON response`, 502);
+	}
+};
+
 const exchangeCodeForGithubToken = async ({ code, redirectUri }) => {
-	const response = await fetch(oauthConfig.github.tokenUrl, {
+	const allowedRedirectUri = resolveRedirectUri({
+		redirectUri,
+		configuredRedirectUri: oauthConfig.github.callbackUrl,
+		providerName: "GitHub",
+	});
+
+	const response = await fetchWithTimeout(
+		oauthConfig.github.tokenUrl,
+		{
 		method: "POST",
 		headers: {
 			Accept: "application/json",
@@ -27,11 +88,13 @@ const exchangeCodeForGithubToken = async ({ code, redirectUri }) => {
 			client_id: oauthConfig.github.clientId,
 			client_secret: oauthConfig.github.clientSecret,
 			code,
-			redirect_uri: redirectUri || oauthConfig.github.callbackUrl,
+			redirect_uri: allowedRedirectUri,
 		}),
-	});
+		},
+		"GitHub OAuth"
+	);
 
-	const data = await response.json();
+	const data = await parseJsonBody(response, "GitHub OAuth");
 
 	if (!response.ok) {
 		throw createHttpError("Failed to exchange GitHub authorization code", 400);
@@ -51,28 +114,36 @@ const exchangeCodeForGithubToken = async ({ code, redirectUri }) => {
 
 const fetchGithubProfile = async (accessToken) => {
 	const [userRes, emailsRes] = await Promise.all([
-		fetch(oauthConfig.github.userUrl, {
+		fetchWithTimeout(
+			oauthConfig.github.userUrl,
+			{
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
 				Accept: "application/vnd.github+json",
 				"User-Agent": "Audoclyphia-Platform",
 			},
-		}),
-		fetch(oauthConfig.github.emailsUrl, {
+			},
+			"GitHub user API"
+		),
+		fetchWithTimeout(
+			oauthConfig.github.emailsUrl,
+			{
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
 				Accept: "application/vnd.github+json",
 				"User-Agent": "Audoclyphia-Platform",
 			},
-		}),
+			},
+			"GitHub email API"
+		),
 	]);
 
 	if (!userRes.ok) {
 		throw createHttpError("Failed to fetch GitHub user profile", 400);
 	}
 
-	const user = await userRes.json();
-	const emails = emailsRes.ok ? await emailsRes.json() : [];
+	const user = await parseJsonBody(userRes, "GitHub user API");
+	const emails = emailsRes.ok ? await parseJsonBody(emailsRes, "GitHub email API") : [];
 	const primaryEmail = Array.isArray(emails)
 		? emails.find((email) => email.primary && email.verified) || emails.find((email) => email.verified)
 		: null;
@@ -85,7 +156,7 @@ const fetchGithubProfile = async (accessToken) => {
 
 	return {
 		providerUserId: String(user.id),
-		email,
+		email: normalizeEmail(email),
 		displayName: user.name || user.login,
 		avatarUrl: user.avatar_url || null,
 	};
@@ -158,27 +229,37 @@ const loginWithGithub = async ({ code, redirectUri }) => {
 };
 
 const exchangeCodeForGoogleToken = async ({ code, redirectUri }) => {
+	const allowedRedirectUri = resolveRedirectUri({
+		redirectUri,
+		configuredRedirectUri: oauthConfig.google.callbackUrl,
+		providerName: "Google",
+	});
+
 	const params = new URLSearchParams({
 		client_id: oauthConfig.google.clientId,
 		client_secret: oauthConfig.google.clientSecret,
 		code,
 		grant_type: "authorization_code",
-		redirect_uri: redirectUri || oauthConfig.google.callbackUrl,
+		redirect_uri: allowedRedirectUri,
 	});
 
-	const response = await fetch(oauthConfig.google.tokenUrl, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/x-www-form-urlencoded",
+	const response = await fetchWithTimeout(
+		oauthConfig.google.tokenUrl,
+		{
+			method: "POST",
+			headers: {
+				"Content-Type": "application/x-www-form-urlencoded",
+			},
+			body: params.toString(),
 		},
-		body: params.toString(),
-	});
+		"Google OAuth"
+	);
 
 	if (!response.ok) {
 		throw createHttpError("Failed to exchange Google authorization code", 400);
 	}
 
-	const data = await response.json();
+	const data = await parseJsonBody(response, "Google OAuth");
 	if (!data.access_token) {
 		throw createHttpError("Google access token not returned", 400);
 	}
@@ -192,18 +273,22 @@ const exchangeCodeForGoogleToken = async ({ code, redirectUri }) => {
 };
 
 const fetchGoogleProfile = async (accessToken) => {
-	const userRes = await fetch(oauthConfig.google.userUrl, {
-		headers: {
-			Authorization: `Bearer ${accessToken}`,
-			Accept: "application/json",
+	const userRes = await fetchWithTimeout(
+		oauthConfig.google.userUrl,
+		{
+			headers: {
+				Authorization: `Bearer ${accessToken}`,
+				Accept: "application/json",
+			},
 		},
-	});
+		"Google user API"
+	);
 
 	if (!userRes.ok) {
 		throw createHttpError("Failed to fetch Google user profile", 400);
 	}
 
-	const user = await userRes.json();
+	const user = await parseJsonBody(userRes, "Google user API");
 
 	if (!user.email || user.email_verified === false) {
 		throw createHttpError("Google account does not expose a verified email", 400);
@@ -211,7 +296,7 @@ const fetchGoogleProfile = async (accessToken) => {
 
 	return {
 		providerUserId: String(user.sub),
-		email: user.email,
+		email: normalizeEmail(user.email),
 		displayName: user.name || user.email,
 		avatarUrl: user.picture || null,
 	};

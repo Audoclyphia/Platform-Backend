@@ -1,15 +1,23 @@
-const { verifyToken } = require("../utils/jwt");
+const { verifyAccessToken } = require("../utils/jwt");
 const { errorResponse } = require("../utils/responseFormatter");
 
 const authenticate = (req, res, next) => {
 	const authHeader = req.headers.authorization;
-	if (!authHeader || !authHeader.startsWith("Bearer ")) {
+	if (!authHeader) {
 		return errorResponse(res, "Authorization token is required", 401);
 	}
 
-	const token = authHeader.split(" ")[1];
+	const [scheme, token] = authHeader.split(" ");
+	if (!scheme || !token || scheme.toLowerCase() !== "bearer") {
+		return errorResponse(res, "Authorization header must be in the format: Bearer <token>", 401);
+	}
+
 	try {
-		const payload = verifyToken(token);
+		const payload = verifyAccessToken(token);
+		if (!payload || !payload.sub) {
+			return errorResponse(res, "Invalid token payload", 401);
+		}
+
 		req.user = payload;
 		return next();
 	} catch (error) {

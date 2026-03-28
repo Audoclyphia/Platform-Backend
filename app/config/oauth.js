@@ -1,4 +1,6 @@
-const { REQUIRED_ENV } = require("./constants");
+const { FRONTEND_URL, NODE_ENV, REQUIRED_ENV } = require("./constants");
+
+const MIN_JWT_SECRET_LENGTH = 32;
 
 const oauthConfig = {
 	google: {
@@ -22,6 +24,35 @@ const validateRequiredEnv = () => {
 	const missing = REQUIRED_ENV.filter((envName) => !process.env[envName]);
 	if (missing.length > 0) {
 		throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+	}
+
+	const jwtSecrets = ["JWT_SECRET", "JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"];
+	for (const secretName of jwtSecrets) {
+		const secretValue = process.env[secretName];
+		if (secretValue && secretValue.length < MIN_JWT_SECRET_LENGTH) {
+			throw new Error(
+				`${secretName} must be at least ${MIN_JWT_SECRET_LENGTH} characters for secure token signing`
+			);
+		}
+	}
+
+	const urlsToCheck = [
+		["GOOGLE_CALLBACK_URL", oauthConfig.google.callbackUrl],
+		["GITHUB_CALLBACK_URL", oauthConfig.github.callbackUrl],
+		["FRONTEND_URL", FRONTEND_URL],
+	];
+
+	for (const [name, value] of urlsToCheck) {
+		let parsedUrl;
+		try {
+			parsedUrl = new URL(value);
+		} catch (error) {
+			throw new Error(`${name} must be a valid URL`);
+		}
+
+		if (NODE_ENV === "production" && parsedUrl.protocol !== "https:") {
+			throw new Error(`${name} must use HTTPS in production`);
+		}
 	}
 };
 
