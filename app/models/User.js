@@ -76,9 +76,44 @@ const findUserAuthByEmail = async (email) => {
 	}
 };
 
+const updateUserProfile = async (id, { displayName, avatarUrl }) => {
+	const updates = [];
+	const values = [];
+	let paramIndex = 1;
+
+	if (displayName !== undefined) {
+		updates.push(`display_name = $${paramIndex}`);
+		values.push(displayName);
+		paramIndex += 1;
+	}
+
+	if (avatarUrl !== undefined) {
+		updates.push(`avatar_url = $${paramIndex}`);
+		values.push(avatarUrl);
+		paramIndex += 1;
+	}
+
+	if (updates.length === 0) {
+		return findUserById(id);
+	}
+
+	values.push(id);
+
+	const result = await query(
+		`UPDATE users
+		 SET ${updates.join(", ")}, updated_at = NOW()
+		 WHERE id = $${paramIndex}
+		 RETURNING id, email, display_name, avatar_url, created_at, updated_at`,
+		values
+	);
+
+	return result.rows[0] || null;
+};
+
 module.exports = {
 	createUser,
 	findUserById,
 	findUserByEmail,
 	findUserAuthByEmail,
+	updateUserProfile,
 };

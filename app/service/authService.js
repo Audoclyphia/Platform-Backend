@@ -1,6 +1,22 @@
-const { generateAccessToken, generateRefreshToken } = require("../utils/jwt");
+const {
+	generateAccessToken,
+	generateRefreshToken,
+	verifyRefreshToken,
+} = require("../utils/jwt");
 const { hashPassword, verifyPassword } = require("../utils/encryption");
-const { createUser, findUserByEmail, findUserById, findUserAuthByEmail } = require("../models/User");
+const {
+	findRefreshToken,
+	revokeRefreshToken,
+	saveRefreshToken,
+	deleteExpiredRefreshTokens,
+} = require("../models/RefreshToken");
+const {
+	createUser,
+	findUserByEmail,
+	findUserById,
+	findUserAuthByEmail,
+	updateUserProfile,
+} = require("../models/User");
 
 const createHttpError = (message, statusCode) => {
 	const error = new Error(message);
@@ -14,13 +30,26 @@ const buildTokenPayload = (user) => ({
 	displayName: user.display_name || null,
 });
 
-const issueAuthTokens = (user) => {
+const issueAuthTokens = async (user) => {
 	const payload = buildTokenPayload(user);
-	return {
+	const tokens = {
 		accessToken: generateAccessToken(payload),
 		refreshToken: generateRefreshToken(payload),
 		tokenType: "Bearer",
 	};
+
+	const refreshPayload = verifyRefreshToken(tokens.refreshToken);
+	if (!refreshPayload || !refreshPayload.exp) {
+		throw createHttpError("Generated refresh token is invalid", 500);
+	};
+
+	await saveRefreshToken({
+		userId: user.id,
+		refreshToken: tokens.refreshToken,
+		expiresAt: new Date(refreshPayload.exp * 1000),
+	});
+
+	return tokens;
 };
 
 const getCurrentUser = async (userId) => {
@@ -72,9 +101,86 @@ const signinWithEmailPassword = async ({ email, password }) => {
 	};
 };
 
+const refreshAuthTokens = async ({ refreshToken }) => {
+	await deleteExpiredRefreshTokens();
+
+	let payload;
+
+	try {
+		payload = verifyRefreshToken(refreshToken);
+	} catch (error) {
+		throw createHttpError("Invalid or expired refresh token", 401);
+	}
+
+	if (!payload || !payload.sub) {
+		throw createHttpError("Invalid refresh token payload", 401);
+	}
+
+	const storedToken = await findRefreshToken({ refreshToken });
+	if (!storedToken || storedToken.user_id !== payload.sub) {
+		throw createHttpError("Refresh token is not active", 401);
+	}
+
+	if (storedToken.revoked_at) {
+		throw createHttpError("Refresh token has been revoked", 401);
+	}
+
+	if (new Date(storedToken.expires_at).getTime() <= Date.now()) {
+		throw createHttpError("Refresh token has expired", 401);
+	}
+
+	const user = await findUserById(payload.sub);
+	if (!user) {
+		throw createHttpError("User not found for refresh token", 404);
+	}
+
+	const rotatedTokens = await issueAuthTokens(user);
+	await revokeRefreshToken({
+		refreshToken,
+		replacedByRefreshToken: rotatedTokens.refreshToken,
+	});
+
+	return rotatedTokens;
+};
+
+const logoutWithRefreshToken = async ({ refreshToken }) => {
+	await deleteExpiredRefreshTokens();
+
+	try {
+		verifyRefreshToken(refreshToken);
+	} catch (error) {
+		throw createHttpError("Invalid or expired refresh token", 401);
+	}
+
+	const storedToken = await findRefreshToken({ refreshToken });
+	if (!storedToken || storedToken.revoked_at) {
+		throw createHttpError("Refresh token is not active", 401);
+	}
+
+	await revokeRefreshToken({ refreshToken });
+
+	return true;
+};
+
+const updateCurrentUserProfile = async (userId, { displayName, avatarUrl }) => {
+	const updatedUser = await updateUserProfile(userId, {
+		displayName,
+		avatarUrl,
+	});
+
+	if (!updatedUser) {
+		throw createHttpError("Authenticated user not found", 404);
+	}
+
+	return updatedUser;
+};
+
 module.exports = {
 	issueAuthTokens,
 	getCurrentUser,
 	signupWithEmailPassword,
 	signinWithEmailPassword,
+	refreshAuthTokens,
+	logoutWithRefreshToken,
+	updateCurrentUserProfile,
 };

@@ -67,6 +67,29 @@ const query = async (text, params = []) => {
 	return { rows };
 };
 
+const withTransaction = async (work) => {
+	if (typeof work !== "function") {
+		throw new Error("Transaction work must be a function");
+	}
+
+	return sql.begin(async (transactionSql) => {
+		const transactionQuery = async (text, params = []) => {
+			if (typeof text !== "string" || text.trim().length === 0) {
+				throw new Error("Query text must be a non-empty string");
+			}
+
+			if (!Array.isArray(params)) {
+				throw new Error("Query parameters must be provided as an array");
+			}
+
+			const rows = await transactionSql.unsafe(text, params);
+			return { rows };
+		};
+
+		return work(transactionQuery);
+	});
+};
+
 const connectDatabase = async () => {
 	try {
 		await sql`select 1`;
@@ -88,5 +111,6 @@ const connectDatabase = async () => {
 module.exports = {
 	sql,
 	query,
+	withTransaction,
 	connectDatabase,
 };

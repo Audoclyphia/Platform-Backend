@@ -10,7 +10,7 @@ const { issueAuthTokens } = require("../service/authService");
 
 const githubSignup = asyncHandler(async (req, res) => {
 	const user = await signupWithGithub(req.body);
-	const tokens = issueAuthTokens(user);
+	const tokens = await issueAuthTokens(user);
 
 	return successResponse(
 		res,
@@ -25,7 +25,7 @@ const githubSignup = asyncHandler(async (req, res) => {
 
 const githubLogin = asyncHandler(async (req, res) => {
 	const user = await loginWithGithub(req.body);
-	const tokens = issueAuthTokens(user);
+	const tokens = await issueAuthTokens(user);
 
 	return successResponse(
 		res,
@@ -39,7 +39,7 @@ const githubLogin = asyncHandler(async (req, res) => {
 
 const googleSignup = asyncHandler(async (req, res) => {
 	const user = await signupWithGoogle(req.body);
-	const tokens = issueAuthTokens(user);
+	const tokens = await issueAuthTokens(user);
 
 	return successResponse(
 		res,
@@ -54,7 +54,7 @@ const googleSignup = asyncHandler(async (req, res) => {
 
 const googleLogin = asyncHandler(async (req, res) => {
 	const user = await loginWithGoogle(req.body);
-	const tokens = issueAuthTokens(user);
+	const tokens = await issueAuthTokens(user);
 
 	return successResponse(
 		res,

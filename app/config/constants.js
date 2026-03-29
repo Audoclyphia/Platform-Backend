@@ -43,6 +43,22 @@ module.exports = {
 	NODE_ENV,
 	PORT: Number(process.env.PORT || 3000),
 	FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
+	INTERNAL_SERVICE_TOKEN: process.env.INTERNAL_SERVICE_TOKEN || "",
+	INTERNAL_SERVICE_REQUIRE_SIGNATURE: parseBoolean(
+		process.env.INTERNAL_SERVICE_REQUIRE_SIGNATURE,
+		false
+	),
+	INTERNAL_SERVICE_SIGNATURE_TTL_MS: parsePositiveInteger(
+		process.env.INTERNAL_SERVICE_SIGNATURE_TTL_MS,
+		5 * 60 * 1000
+	),
+	RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://localhost:5672",
+	MQ_INTEGRATION_QUEUE: process.env.MQ_INTEGRATION_QUEUE || "audoc.integration.events",
+	MQ_DEAD_LETTER_QUEUE:
+		process.env.MQ_DEAD_LETTER_QUEUE || "audoc.integration.events.dlq",
+	MQ_PUBLISH_PERSISTENT: parseBoolean(process.env.MQ_PUBLISH_PERSISTENT, true),
+	RABBITMQ_CONNECT_RETRIES: parsePositiveInteger(process.env.RABBITMQ_CONNECT_RETRIES, 5),
+	RABBITMQ_RETRY_DELAY_MS: parsePositiveInteger(process.env.RABBITMQ_RETRY_DELAY_MS, 5000),
 	ACCESS_TOKEN_SECRET: JWT_ACCESS_SECRET,
 	REFRESH_TOKEN_SECRET: JWT_REFRESH_SECRET,
 	JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",
