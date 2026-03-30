@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon app/index.js",
     "start": "node app/index.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "proto:compile": "pbjs -t static-module -w commonjs --keep-case -p node_modules/protobufjs -o app/protos/documentation_service.pb.js app/protos/documentation_service.proto"
   },
   "repository": {
     "type": "git",

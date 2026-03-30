@@ -85,7 +85,11 @@ const dispatchProjectCreatedEvent = async ({ project, repositories }) => {
 const dispatchRepositoryAddedEvent = async ({ project, repository }) => {
 	try {
 		await mqService.publishRepositoryAddedEvent({
-			project_id: project.id,
+			project: {
+				project_id: project.id,
+				owner_id: project.owner_id,
+				name: project.name,
+			},
 			repository_id: repository.id,
 			installation_id: repository.installation_id,
 			github_repo_id: repository.github_repo_id,

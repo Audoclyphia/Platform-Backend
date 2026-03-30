@@ -1,5 +1,4 @@
 const postgres = require("postgres");
-const dns = require("dns").promises;
 const {
 	DATABASE_SSL_REJECT_UNAUTHORIZED,
 	NODE_ENV,
@@ -14,44 +13,82 @@ const parsePositiveInteger = (value, fallback) => {
 	return Math.floor(parsed);
 };
 
-const createSqlClient = (connectionString) =>
+const normalizeConnectionString = (value) => {
+	if (typeof value !== "string") {
+		return "";
+	}
+
+	return value.trim();
+};
+
+const TLS_ERROR_CODES = new Set([
+	"SELF_SIGNED_CERT_IN_CHAIN",
+	"DEPTH_ZERO_SELF_SIGNED_CERT",
+	"UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+]);
+
+const isSupabaseUrl = (connectionString) => {
+	if (!connectionString) {
+		return false;
+	}
+
+	try {
+		const hostname = new URL(connectionString).hostname;
+		return (
+			hostname.endsWith(".supabase.co") ||
+			hostname.endsWith(".pooler.supabase.com")
+		);
+	} catch {
+		return false;
+	}
+};
+
+const buildConnectionCandidates = () => {
+	const poolerConnectionString = normalizeConnectionString(process.env.DATABASE_POOLER_URL);
+	const primaryConnectionString = normalizeConnectionString(process.env.DATABASE_URL);
+	const candidates = [];
+
+	if (poolerConnectionString) {
+		candidates.push(poolerConnectionString);
+	}
+
+	if (primaryConnectionString && primaryConnectionString !== poolerConnectionString) {
+		candidates.push(primaryConnectionString);
+	}
+
+	return candidates;
+};
+
+const getInitialConnectionString = () => {
+	const [firstCandidate] = buildConnectionCandidates();
+	return firstCandidate || process.env.DATABASE_URL;
+};
+
+const shouldRetryWithRelaxedTls = (connectionString, error) =>
+	NODE_ENV !== "production" &&
+	TLS_ERROR_CODES.has(error.code) &&
+	isSupabaseUrl(connectionString);
+
+const createSqlClient = (connectionString, options = {}) =>
 	postgres(connectionString, {
 		ssl:
-			NODE_ENV === "production"
-				? { rejectUnauthorized: DATABASE_SSL_REJECT_UNAUTHORIZED }
+			NODE_ENV === "production" || isSupabaseUrl(connectionString)
+				? {
+					rejectUnauthorized: options.forceRelaxedSsl
+						? false
+						: DATABASE_SSL_REJECT_UNAUTHORIZED,
+				}
 				: false,
 		max: parsePositiveInteger(process.env.DATABASE_POOL_MAX, 20),
 		connect_timeout: parsePositiveInteger(process.env.DATABASE_CONNECT_TIMEOUT_SEC, 10),
 		idle_timeout: parsePositiveInteger(process.env.DATABASE_IDLE_TIMEOUT_SEC, 20),
 	});
 
-let sql = createSqlClient(process.env.DATABASE_URL);
+let sql = createSqlClient(getInitialConnectionString());
 
 const setSqlClient = (client) => {
 	sql = client;
 	module.exports.sql = sql;
-};
-
-const createIpv6FallbackConnectionString = async () => {
-	const rawConnectionString = process.env.DATABASE_URL;
-	if (!rawConnectionString) {
-		return null;
-	}
-
-	const connectionUrl = new URL(rawConnectionString);
-	const originalHost = connectionUrl.hostname;
-
-	if (!originalHost.endsWith(".supabase.co")) {
-		return null;
-	}
-
-	const ipv6Addresses = await dns.resolve6(originalHost);
-	if (!ipv6Addresses || ipv6Addresses.length === 0) {
-		return null;
-	}
-
-	connectionUrl.hostname = `[${ipv6Addresses[0]}]`;
-	return connectionUrl.toString();
 };
 
 const query = async (text, params = []) => {
@@ -91,21 +128,39 @@ const withTransaction = async (work) => {
 };
 
 const connectDatabase = async () => {
-	try {
-		await sql`select 1`;
-	} catch (error) {
-		if (error.code !== "ENOENT") {
-			throw error;
-		}
+	const connectionCandidates = buildConnectionCandidates();
 
-		const ipv6ConnectionString = await createIpv6FallbackConnectionString();
-		if (!ipv6ConnectionString) {
-			throw error;
-		}
-
-		setSqlClient(createSqlClient(ipv6ConnectionString));
-		await sql`select 1`;
+	if (connectionCandidates.length === 0) {
+		throw new Error("No database connection string is configured");
 	}
+
+	let lastError;
+
+	for (const connectionString of connectionCandidates) {
+		setSqlClient(createSqlClient(connectionString));
+
+		try {
+			await sql`select 1`;
+			return;
+		} catch (error) {
+			lastError = error;
+
+			if (!shouldRetryWithRelaxedTls(connectionString, error)) {
+				continue;
+			}
+
+			setSqlClient(createSqlClient(connectionString, { forceRelaxedSsl: true }));
+
+			try {
+				await sql`select 1`;
+				return;
+			} catch (relaxedTlsError) {
+				lastError = relaxedTlsError;
+			}
+		}
+	}
+
+	throw lastError;
 };
 
 module.exports = {

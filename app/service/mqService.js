@@ -1,5 +1,7 @@
 const amqp = require("amqplib");
+const { randomUUID } = require("crypto");
 const logger = require("../utils/logger");
+const protoRoot = require("../protos/documentation_service.pb");
 const {
 	RABBITMQ_URL,
 	MQ_INTEGRATION_QUEUE,
@@ -8,6 +10,106 @@ const {
 	RABBITMQ_CONNECT_RETRIES,
 	RABBITMQ_RETRY_DELAY_MS,
 } = require("../config/constants");
+
+const DocumentationProto = protoRoot.documentation || {};
+const TaskWrapperMessage = DocumentationProto.TaskWrapper;
+const TaskTypeEnum = DocumentationProto.TaskType || {};
+
+const EVENT_TO_TASK_TYPE = {
+	"project.created": TaskTypeEnum.INITIALIZE ?? 1,
+	"repo.added": TaskTypeEnum.UPDATE ?? 2,
+};
+
+const normalizeRequiredString = (value) => {
+	if (value === undefined || value === null) {
+		return "";
+	}
+
+	return String(value);
+};
+
+const normalizeOptionalString = (value) =>
+	value === undefined || value === null ? undefined : String(value);
+
+const toProtoTimestamp = (date = new Date()) => {
+	const milliseconds = date.getTime();
+	return {
+		seconds: Math.floor(milliseconds / 1000),
+		nanos: (milliseconds % 1000) * 1000000,
+	};
+};
+
+const toInitRepository = (repository = {}) => ({
+	repository_id: normalizeRequiredString(repository.repository_id ?? repository.repositoryId),
+	installation_id: normalizeRequiredString(
+		repository.installation_id ?? repository.installationId
+	),
+	github_repo_id: normalizeRequiredString(repository.github_repo_id ?? repository.githubRepoId),
+	full_name: normalizeRequiredString(repository.full_name ?? repository.fullName),
+	default_branch: normalizeRequiredString(
+		repository.default_branch ?? repository.defaultBranch ?? "main"
+	),
+});
+
+const buildProjectInitTaskWrapper = ({ eventType, payload, options = {} }) => {
+	const now = new Date();
+	const projectContext = payload.project && typeof payload.project === "object" ? payload.project : payload;
+	const repositories =
+		Array.isArray(payload.repositories) && payload.repositories.length > 0
+			? payload.repositories
+			: [payload];
+	const projectId = normalizeRequiredString(
+		projectContext.project_id ?? projectContext.projectId ?? projectContext.id
+	);
+
+	const metadata = {
+		task_id: options.messageId || randomUUID(),
+		correlation_id: options.correlationId || options.messageId || randomUUID(),
+		task_type: EVENT_TO_TASK_TYPE[eventType] ?? (TaskTypeEnum.UNKNOWN_TASK ?? 0),
+		source_service: "platform-backend",
+		created_at: toProtoTimestamp(now),
+		priority: eventType === "project.created" ? 8 : 6,
+		labels: {
+			event_type: eventType,
+		},
+	};
+
+	const projectInitTask = {
+		metadata,
+		project_id: projectId,
+		owner_id: normalizeRequiredString(projectContext.owner_id ?? projectContext.ownerId),
+		repos: repositories.map(toInitRepository),
+	};
+
+	const projectName = normalizeOptionalString(projectContext.name);
+	if (projectName) {
+		projectInitTask.name = projectName;
+	}
+
+	return {
+		project_id: projectId,
+		project_init_task: projectInitTask,
+		retry_count: 0,
+		first_attempt_at: toProtoTimestamp(now),
+	};
+};
+
+const encodeTaskWrapper = (taskWrapperPayload) => {
+	if (!TaskWrapperMessage) {
+		const error = new Error("TaskWrapper protobuf schema is not loaded");
+		error.statusCode = 500;
+		throw error;
+	}
+
+	const validationError = TaskWrapperMessage.verify(taskWrapperPayload);
+	if (validationError) {
+		const error = new Error(`Invalid TaskWrapper payload: ${validationError}`);
+		error.statusCode = 400;
+		throw error;
+	}
+
+	return TaskWrapperMessage.encode(TaskWrapperMessage.create(taskWrapperPayload)).finish();
+};
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -116,7 +218,7 @@ class RabbitMQService {
 		return Buffer.from(JSON.stringify(payload));
 	}
 
-	async publishIntegrationEvent(eventType, payload, options = {}) {
+	async publishTaskWrapper(eventType, taskWrapperPayload, options = {}) {
 		if (!eventType || typeof eventType !== "string") {
 			const error = new Error("eventType is required");
 			error.statusCode = 400;
@@ -124,28 +226,24 @@ class RabbitMQService {
 		}
 
 		await this.connect();
+		const encodedPayload = encodeTaskWrapper(taskWrapperPayload);
 
 		const {
 			headers = {},
 			correlationId,
 			messageId,
-			contentType = "application/json",
+			contentType = "application/x-protobuf",
 		} = options;
-
-		const envelope = {
-			event_type: eventType,
-			occurred_at: new Date().toISOString(),
-			source_service: "platform-backend",
-			payload,
-		};
 
 		const publishOptions = {
 			persistent: MQ_PUBLISH_PERSISTENT,
 			headers: {
 				"x-event-type": eventType,
+				"x-message-type": "documentation.TaskWrapper",
 				...headers,
 			},
 			contentType,
+			contentEncoding: "binary",
 			timestamp: Date.now(),
 			...(correlationId ? { correlationId } : {}),
 			...(messageId ? { messageId } : {}),
@@ -153,7 +251,7 @@ class RabbitMQService {
 
 		const isQueued = this.channel.sendToQueue(
 			MQ_INTEGRATION_QUEUE,
-			this.#toBuffer(envelope),
+			this.#toBuffer(encodedPayload),
 			publishOptions
 		);
 
@@ -163,15 +261,30 @@ class RabbitMQService {
 			throw error;
 		}
 
-		logger.info({ eventType, queue: MQ_INTEGRATION_QUEUE }, "Integration event published");
+		logger.info(
+			{ eventType, queue: MQ_INTEGRATION_QUEUE, payloadBytes: encodedPayload.length },
+			"Protobuf integration event published"
+		);
 	}
 
 	async publishProjectCreatedEvent(payload, options = {}) {
-		return this.publishIntegrationEvent("project.created", payload, options);
+		const taskWrapperPayload = buildProjectInitTaskWrapper({
+			eventType: "project.created",
+			payload,
+			options,
+		});
+
+		return this.publishTaskWrapper("project.created", taskWrapperPayload, options);
 	}
 
 	async publishRepositoryAddedEvent(payload, options = {}) {
-		return this.publishIntegrationEvent("repo.added", payload, options);
+		const taskWrapperPayload = buildProjectInitTaskWrapper({
+			eventType: "repo.added",
+			payload,
+			options,
+		});
+
+		return this.publishTaskWrapper("repo.added", taskWrapperPayload, options);
 	}
 
 	async close() {
