@@ -9940,6 +9940,303 @@ $root.documentation = (function() {
         return TaskResult;
     })();
 
+    documentation.PlatformSyncRequest = (function() {
+
+        /**
+         * Properties of a PlatformSyncRequest.
+         * @memberof documentation
+         * @interface IPlatformSyncRequest
+         * @property {string|null} [installation_id] PlatformSyncRequest installation_id
+         * @property {string|null} [delivery_id] PlatformSyncRequest delivery_id
+         * @property {string|null} [user_id] PlatformSyncRequest user_id
+         * @property {Array.<documentation.IInitRepository>|null} [repositories] PlatformSyncRequest repositories
+         */
+
+        /**
+         * Constructs a new PlatformSyncRequest.
+         * @memberof documentation
+         * @classdesc Represents a PlatformSyncRequest.
+         * @implements IPlatformSyncRequest
+         * @constructor
+         * @param {documentation.IPlatformSyncRequest=} [properties] Properties to set
+         */
+        function PlatformSyncRequest(properties) {
+            this.repositories = [];
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * PlatformSyncRequest installation_id.
+         * @member {string} installation_id
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         */
+        PlatformSyncRequest.prototype.installation_id = "";
+
+        /**
+         * PlatformSyncRequest delivery_id.
+         * @member {string} delivery_id
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         */
+        PlatformSyncRequest.prototype.delivery_id = "";
+
+        /**
+         * PlatformSyncRequest user_id.
+         * @member {string} user_id
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         */
+        PlatformSyncRequest.prototype.user_id = "";
+
+        /**
+         * PlatformSyncRequest repositories.
+         * @member {Array.<documentation.IInitRepository>} repositories
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         */
+        PlatformSyncRequest.prototype.repositories = $util.emptyArray;
+
+        /**
+         * Creates a new PlatformSyncRequest instance using the specified properties.
+         * @function create
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {documentation.IPlatformSyncRequest=} [properties] Properties to set
+         * @returns {documentation.PlatformSyncRequest} PlatformSyncRequest instance
+         */
+        PlatformSyncRequest.create = function create(properties) {
+            return new PlatformSyncRequest(properties);
+        };
+
+        /**
+         * Encodes the specified PlatformSyncRequest message. Does not implicitly {@link documentation.PlatformSyncRequest.verify|verify} messages.
+         * @function encode
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {documentation.IPlatformSyncRequest} message PlatformSyncRequest message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PlatformSyncRequest.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.installation_id != null && Object.hasOwnProperty.call(message, "installation_id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.installation_id);
+            if (message.delivery_id != null && Object.hasOwnProperty.call(message, "delivery_id"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.delivery_id);
+            if (message.user_id != null && Object.hasOwnProperty.call(message, "user_id"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.user_id);
+            if (message.repositories != null && message.repositories.length)
+                for (var i = 0; i < message.repositories.length; ++i)
+                    $root.documentation.InitRepository.encode(message.repositories[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PlatformSyncRequest message, length delimited. Does not implicitly {@link documentation.PlatformSyncRequest.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {documentation.IPlatformSyncRequest} message PlatformSyncRequest message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PlatformSyncRequest.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a PlatformSyncRequest message from the specified reader or buffer.
+         * @function decode
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {documentation.PlatformSyncRequest} PlatformSyncRequest
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PlatformSyncRequest.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.documentation.PlatformSyncRequest();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.installation_id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.delivery_id = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.user_id = reader.string();
+                        break;
+                    }
+                case 4: {
+                        if (!(message.repositories && message.repositories.length))
+                            message.repositories = [];
+                        message.repositories.push($root.documentation.InitRepository.decode(reader, reader.uint32()));
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a PlatformSyncRequest message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {documentation.PlatformSyncRequest} PlatformSyncRequest
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PlatformSyncRequest.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PlatformSyncRequest message.
+         * @function verify
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PlatformSyncRequest.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.installation_id != null && message.hasOwnProperty("installation_id"))
+                if (!$util.isString(message.installation_id))
+                    return "installation_id: string expected";
+            if (message.delivery_id != null && message.hasOwnProperty("delivery_id"))
+                if (!$util.isString(message.delivery_id))
+                    return "delivery_id: string expected";
+            if (message.user_id != null && message.hasOwnProperty("user_id"))
+                if (!$util.isString(message.user_id))
+                    return "user_id: string expected";
+            if (message.repositories != null && message.hasOwnProperty("repositories")) {
+                if (!Array.isArray(message.repositories))
+                    return "repositories: array expected";
+                for (var i = 0; i < message.repositories.length; ++i) {
+                    var error = $root.documentation.InitRepository.verify(message.repositories[i]);
+                    if (error)
+                        return "repositories." + error;
+                }
+            }
+            return null;
+        };
+
+        /**
+         * Creates a PlatformSyncRequest message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {documentation.PlatformSyncRequest} PlatformSyncRequest
+         */
+        PlatformSyncRequest.fromObject = function fromObject(object) {
+            if (object instanceof $root.documentation.PlatformSyncRequest)
+                return object;
+            var message = new $root.documentation.PlatformSyncRequest();
+            if (object.installation_id != null)
+                message.installation_id = String(object.installation_id);
+            if (object.delivery_id != null)
+                message.delivery_id = String(object.delivery_id);
+            if (object.user_id != null)
+                message.user_id = String(object.user_id);
+            if (object.repositories) {
+                if (!Array.isArray(object.repositories))
+                    throw TypeError(".documentation.PlatformSyncRequest.repositories: array expected");
+                message.repositories = [];
+                for (var i = 0; i < object.repositories.length; ++i) {
+                    if (typeof object.repositories[i] !== "object")
+                        throw TypeError(".documentation.PlatformSyncRequest.repositories: object expected");
+                    message.repositories[i] = $root.documentation.InitRepository.fromObject(object.repositories[i]);
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PlatformSyncRequest message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {documentation.PlatformSyncRequest} message PlatformSyncRequest
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PlatformSyncRequest.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.arrays || options.defaults)
+                object.repositories = [];
+            if (options.defaults) {
+                object.installation_id = "";
+                object.delivery_id = "";
+                object.user_id = "";
+            }
+            if (message.installation_id != null && message.hasOwnProperty("installation_id"))
+                object.installation_id = message.installation_id;
+            if (message.delivery_id != null && message.hasOwnProperty("delivery_id"))
+                object.delivery_id = message.delivery_id;
+            if (message.user_id != null && message.hasOwnProperty("user_id"))
+                object.user_id = message.user_id;
+            if (message.repositories && message.repositories.length) {
+                object.repositories = [];
+                for (var j = 0; j < message.repositories.length; ++j)
+                    object.repositories[j] = $root.documentation.InitRepository.toObject(message.repositories[j], options);
+            }
+            return object;
+        };
+
+        /**
+         * Converts this PlatformSyncRequest to JSON.
+         * @function toJSON
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PlatformSyncRequest.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for PlatformSyncRequest
+         * @function getTypeUrl
+         * @memberof documentation.PlatformSyncRequest
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        PlatformSyncRequest.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/documentation.PlatformSyncRequest";
+        };
+
+        return PlatformSyncRequest;
+    })();
+
     documentation.InitializeRequest = (function() {
 
         /**

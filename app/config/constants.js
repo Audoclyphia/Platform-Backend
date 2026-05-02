@@ -54,6 +54,7 @@ module.exports = {
 	),
 	RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://localhost:5672",
 	MQ_INTEGRATION_QUEUE: process.env.MQ_INTEGRATION_QUEUE || "audoc_integration",
+	MQ_PLATFORM_SYNC_QUEUE: process.env.MQ_PLATFORM_SYNC_QUEUE || "audoc_platform_sync",
 	MQ_DEAD_LETTER_QUEUE:
 		process.env.MQ_DEAD_LETTER_QUEUE || "audoc_dead_letter",
 	MQ_PUBLISH_PERSISTENT: parseBoolean(process.env.MQ_PUBLISH_PERSISTENT, true),

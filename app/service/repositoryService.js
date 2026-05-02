@@ -11,7 +11,11 @@ const {
 	deleteRepositoryFromProject,
 } = require("../models/Repository");
 const { findProjectAccess } = require("../models/Project");
-const { findGitHubInstallationByIdForUser } = require("../models/GitHubInstallation");
+const {
+	findGitHubInstallationById,
+	findGitHubInstallationByIdForUser,
+	createGitHubInstallationPlaceholder,
+} = require("../models/GitHubInstallation");
 
 const createHttpError = (message, statusCode) => {
 	const error = new Error(message);
@@ -73,6 +77,48 @@ const validateRepositoryIdentity = (normalized) => {
 	}
 };
 
+const deriveAccountLoginFromRepositories = (repositories = [], installationId) => {
+	for (const repo of repositories) {
+		const fullName = repo?.full_name ?? repo?.fullName;
+		if (typeof fullName === "string" && fullName.includes("/")) {
+			const [owner] = fullName.split("/");
+			if (owner && owner.trim().length > 0) {
+				return owner.trim();
+			}
+		}
+	}
+
+	return `installation-${installationId}`;
+};
+
+const ensureInstallationExistsForIntegration = async ({
+	installationId,
+	repositories,
+	queryFn = undefined,
+}) => {
+	if (!installationId) {
+		return null;
+	}
+
+	const existingInstallation = await findGitHubInstallationById(
+		{ installationId },
+		queryFn
+	);
+
+	if (existingInstallation) {
+		return existingInstallation;
+	}
+
+	return createGitHubInstallationPlaceholder(
+		{
+			installationId,
+			accountLogin: deriveAccountLoginFromRepositories(repositories, installationId),
+			accountType: "User",
+		},
+		queryFn
+	);
+};
+
 const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined }) => {
 	const normalized = normalizeRepositoryInput(payload);
 	validateRepositoryIdentity(normalized);
@@ -110,7 +156,7 @@ const createRepository = async ({ payload, queryFn }) => {
 	return createOrUpdateUnassignedRepository({ payload, queryFn });
 };
 
-const syncRepositoriesForIntegration = async ({ installationId, repositories }) => {
+const syncRepositoriesForIntegration = async ({ installationId, repositories, queryFn = undefined }) => {
 	if (!Array.isArray(repositories) || repositories.length === 0) {
 		throw createHttpError("repositories must be a non-empty array", 400);
 	}
@@ -123,10 +169,21 @@ const syncRepositoriesForIntegration = async ({ installationId, repositories }) 
 		return repositoryPayload;
 	});
 
+	const parsedInstallationId = parseInteger(
+		installationId ?? normalizedRepositories[0]?.installation_id ?? normalizedRepositories[0]?.installationId
+	);
+
+	await ensureInstallationExistsForIntegration({
+		installationId: parsedInstallationId,
+		repositories: normalizedRepositories,
+		queryFn,
+	});
+
 	const results = [];
 	for (const repositoryPayload of normalizedRepositories) {
 		const repository = await createOrUpdateUnassignedRepository({
 			payload: repositoryPayload,
+			queryFn,
 		});
 		results.push(repository);
 	}
