@@ -12,6 +12,28 @@ const findGitHubInstallationByIdForUser = async ({ installationId, userId }, que
 	return result.rows[0] || null;
 };
 
+const upsertGitHubInstallation = async (
+	{ installationId, userId = null, accountLogin = null, accountType = "User", suspendedAt = null },
+	queryFn = query
+) => {
+	const result = await queryFn(
+		`INSERT INTO github_installations (installation_id, user_id, account_login, account_type, suspended_at)
+		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (installation_id) 
+		 DO UPDATE SET 
+		 	user_id = COALESCE(EXCLUDED.user_id, github_installations.user_id),
+			account_login = EXCLUDED.account_login,
+			account_type = EXCLUDED.account_type,
+			suspended_at = EXCLUDED.suspended_at,
+			updated_at = NOW()
+		 RETURNING id, user_id, installation_id, account_login, account_type, suspended_at, created_at, updated_at`,
+		[installationId, userId, accountLogin, accountType, suspendedAt]
+	);
+
+	return result.rows[0];
+};
+
 module.exports = {
 	findGitHubInstallationByIdForUser,
+	upsertGitHubInstallation,
 };

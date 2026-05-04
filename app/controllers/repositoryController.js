@@ -19,9 +19,18 @@ const createRepositoryHandler = asyncHandler(async (req, res) => {
 });
 
 const syncRepositoriesHandler = asyncHandler(async (req, res) => {
+    let userId = req.body.userId ?? req.body.user_id ?? req.user?.sub;
+    
+    // If the userId is provided but it's not a valid UUID (e.g. it's a GitHub integer ID), set it to null
+    const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+    if (userId && !uuidRegex.test(String(userId))) {
+        userId = null;
+    }
+
     const repositories = await syncRepositoriesForIntegration({
         installationId: req.body.installationId ?? req.body.installation_id,
         repositories: req.body.repositories,
+        userId,
     });
 
     return successResponse(res, repositories, "Repositories synced", 201);
