@@ -3,6 +3,9 @@ const { query } = require("../config/database");
 const PROJECT_COLUMNS =
 	"id, owner_id, name, description, is_public, public_url_slug, created_at, updated_at";
 
+const PREFIXED_PROJECT_COLUMNS =
+	"p.id, p.owner_id, p.name, p.description, p.is_public, p.public_url_slug, p.created_at, p.updated_at";
+
 const createProject = async ({
 	ownerId,
 	name,
@@ -35,7 +38,7 @@ const findProjectById = async (projectId) => {
 const findProjectAccess = async ({ projectId, userId }, queryFn = query) => {
 	const result = await queryFn(
 		`SELECT
-			${PROJECT_COLUMNS},
+			${PREFIXED_PROJECT_COLUMNS},
 			CASE
 				WHEN p.owner_id = $2 THEN 'owner'
 				ELSE pm.role
@@ -54,7 +57,7 @@ const findProjectAccess = async ({ projectId, userId }, queryFn = query) => {
 
 const listProjectsForUser = async (userId) => {
 	const result = await query(
-		`SELECT DISTINCT ${PROJECT_COLUMNS}
+		`SELECT DISTINCT ${PREFIXED_PROJECT_COLUMNS}
 		 FROM projects p
 		 LEFT JOIN project_members pm ON pm.project_id = p.id
 		 WHERE p.owner_id = $1 OR pm.user_id = $1

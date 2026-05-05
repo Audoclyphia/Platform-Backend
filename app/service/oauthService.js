@@ -368,9 +368,107 @@ const loginWithGoogle = async ({ code, redirectUri }) => {
 	return user;
 };
 
+const loginWithGoogleToken = async ({ accessToken }) => {
+	const profile = await fetchGoogleProfile(accessToken);
+
+	const existingProvider = await findOAuthProvider({
+		provider: googleProviderName,
+		providerUserId: profile.providerUserId,
+	});
+
+	if (existingProvider) {
+		await updateOAuthProviderToken({
+			id: existingProvider.id,
+			accessToken: accessToken,
+			refreshToken: null, // NextAuth handles refresh
+			tokenExpiresAt: null,
+			scopes: null,
+		});
+
+		const user = await findUserById(existingProvider.user_id);
+		if (!user) {
+			throw createHttpError("User account linked to Google provider was not found", 404);
+		}
+
+		return user;
+	}
+
+	// No existing provider — sign up the user with the already-fetched profile
+	let user = await findUserByEmail(profile.email);
+	if (!user) {
+		user = await createUser({
+			email: profile.email,
+			displayName: profile.displayName,
+			avatarUrl: profile.avatarUrl,
+		});
+	}
+
+	await createOAuthProvider({
+		userId: user.id,
+		provider: googleProviderName,
+		providerUserId: profile.providerUserId,
+		accessToken: accessToken,
+		refreshToken: null,
+		scopes: null,
+		tokenExpiresAt: null,
+	});
+
+	return user;
+};
+
+const loginWithGithubToken = async ({ accessToken }) => {
+	const profile = await fetchGithubProfile(accessToken);
+
+	const existingProvider = await findOAuthProvider({
+		provider: githubProviderName,
+		providerUserId: profile.providerUserId,
+	});
+
+	if (existingProvider) {
+		await updateOAuthProviderToken({
+			id: existingProvider.id,
+			accessToken: accessToken,
+			refreshToken: null,
+			tokenExpiresAt: null,
+			scopes: null,
+		});
+
+		const user = await findUserById(existingProvider.user_id);
+		if (!user) {
+			throw createHttpError("User account linked to GitHub provider was not found", 404);
+		}
+
+		return user;
+	}
+
+	// No existing provider — sign up the user with the already-fetched profile
+	let user = await findUserByEmail(profile.email);
+	if (!user) {
+		user = await createUser({
+			email: profile.email,
+			displayName: profile.displayName,
+			avatarUrl: profile.avatarUrl,
+		});
+	}
+
+	await createOAuthProvider({
+		userId: user.id,
+		provider: githubProviderName,
+		providerUserId: profile.providerUserId,
+		accessToken: accessToken,
+		refreshToken: null,
+		scopes: null,
+		tokenExpiresAt: null,
+	});
+
+	return user;
+};
+
 module.exports = {
 	signupWithGithub,
 	loginWithGithub,
 	signupWithGoogle,
 	loginWithGoogle,
+	loginWithGoogleToken,
+	loginWithGithubToken,
 };

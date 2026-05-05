@@ -380,6 +380,21 @@ const validateProjectMemberRolePayload = (body = {}) => {
 	};
 };
 
+const validateOAuthTokenPayload = (body = {}) => {
+	const errors = [];
+
+	if (!isNonEmptyString(body.accessToken)) {
+		errors.push("accessToken is required and must be a non-empty string");
+	} else if (body.accessToken.length > 2048) {
+		errors.push("accessToken must be 2048 characters or fewer");
+	}
+
+	return {
+		isValid: errors.length === 0,
+		errors,
+	};
+};
+
 const validateDocumentationConfigPayload = (body = {}) => {
 	const errors = [];
 
@@ -401,6 +416,7 @@ module.exports = {
 	validateSignupPayload,
 	validateSigninPayload,
 	validateOAuthCodePayload,
+	validateOAuthTokenPayload,
 	validateRefreshPayload,
 	validateProfileUpdatePayload,
 	validateCreateProjectPayload,

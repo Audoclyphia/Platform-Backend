@@ -5,6 +5,8 @@ const {
 	loginWithGithub,
 	signupWithGoogle,
 	loginWithGoogle,
+	loginWithGoogleToken,
+	loginWithGithubToken,
 } = require("../service/oauthService");
 const { issueAuthTokens } = require("../service/authService");
 
@@ -66,9 +68,39 @@ const googleLogin = asyncHandler(async (req, res) => {
 	);
 });
 
+const googleTokenLogin = asyncHandler(async (req, res) => {
+	const user = await loginWithGoogleToken(req.body);
+	const tokens = await issueAuthTokens(user);
+
+	return successResponse(
+		res,
+		{
+			user,
+			tokens,
+		},
+		"Google token login successful"
+	);
+});
+
+const githubTokenLogin = asyncHandler(async (req, res) => {
+	const user = await loginWithGithubToken(req.body);
+	const tokens = await issueAuthTokens(user);
+
+	return successResponse(
+		res,
+		{
+			user,
+			tokens,
+		},
+		"GitHub token login successful"
+	);
+});
+
 module.exports = {
 	githubSignup,
 	githubLogin,
 	googleSignup,
 	googleLogin,
+	googleTokenLogin,
+	githubTokenLogin,
 };
