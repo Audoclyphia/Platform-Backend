@@ -52,6 +52,7 @@ async function handlePlatformSync(payload, context) {
 		// Process repositories through the existing service
 		const results = await syncRepositoriesForIntegration({
 			installationId: installation_id,
+			userId: user_id,
 			repositories: repositories.map((repo) => ({
 				repository_id: repo.repository_id,
 				installation_id: repo.installation_id,
@@ -141,10 +142,14 @@ async function handlePlatformSync(payload, context) {
 async function publishSyncAcknowledgment(ackPayload, options = {}) {
 	const responseQueue = "github-integration.sync.ack";
 
+	// Ensure the channel is connected and the queue exists before publishing
+	await mqService.connect();
+	await mqService.channel.assertQueue(responseQueue, { durable: true });
+
 	// Create a simple JSON response (not protobuf for simplicity)
 	const messageBuffer = Buffer.from(JSON.stringify(ackPayload));
 
-	await mqService.channel.sendToQueue(
+	const isQueued = mqService.channel.sendToQueue(
 		responseQueue,
 		messageBuffer,
 		{
@@ -158,6 +163,12 @@ async function publishSyncAcknowledgment(ackPayload, options = {}) {
 			...(options.correlationId ? { correlationId: options.correlationId } : {}),
 		}
 	);
+
+	if (!isQueued) {
+		const error = new Error("RabbitMQ backpressure: failed to enqueue sync acknowledgment");
+		error.statusCode = 503;
+		throw error;
+	}
 
 	logger.debug(
 		{
