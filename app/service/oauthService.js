@@ -378,7 +378,7 @@ const loginWithGoogleToken = async ({ accessToken }) => {
 
 	if (!provider) {
 		// Fallback: try to sign up if it's the first time
-		return signupWithGoogleToken({ accessToken });
+		return signupWithGoogleToken({ accessToken, profile });
 	}
 
 	await updateOAuthProviderToken({
