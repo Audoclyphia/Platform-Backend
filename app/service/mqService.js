@@ -120,6 +120,7 @@ class RabbitMQService {
 		this.channel = null;
 		this.connectionPromise = null;
 		this.isClosing = false;
+		this.consumerTag = null;
 	}
 
 	async connect() {
@@ -184,6 +185,7 @@ class RabbitMQService {
 			this.connection = null;
 			this.channel = null;
 			this.connectionPromise = null;
+			this.consumerTag = null;
 		};
 
 		this.connection.once("error", (error) => {
@@ -363,7 +365,7 @@ class RabbitMQService {
 
 		logger.info({ queue }, "Starting PlatformSyncRequest consumer");
 
-		await this.channel.consume(queue, async (message) => {
+		const { consumerTag } = await this.channel.consume(queue, async (message) => {
 			if (!message) {
 				logger.warn("Consumer cancelled or channel closed");
 				return;
@@ -415,22 +417,25 @@ class RabbitMQService {
 				}
 			}
 		});
+		this.consumerTag = consumerTag;
 	}
 
 	/**
 	 * Stop consuming from a queue
-	 * @param {string} queue - Queue name to stop consuming from
+	 * @param {string} queue - Queue name (used for logging only)
 	 */
 	async stopConsuming(queue = MQ_PLATFORM_SYNC_QUEUE) {
-		if (!this.channel) {
+		if (!this.channel || !this.consumerTag) {
 			return;
 		}
 
+		const tag = this.consumerTag;
 		try {
-			await this.channel.cancel(queue);
-			logger.info({ queue }, "Stopped consuming from queue");
+			await this.channel.cancel(tag);
+			this.consumerTag = null;
+			logger.info({ queue, consumerTag: tag }, "Stopped consuming from queue");
 		} catch (error) {
-			logger.error({ err: error, queue }, "Error stopping consumer");
+			logger.error({ err: error, queue, consumerTag: tag }, "Error stopping consumer");
 		}
 	}
 }
