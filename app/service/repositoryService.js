@@ -15,6 +15,7 @@ const {
 	findGitHubInstallationById,
 	findGitHubInstallationByIdForUser,
 	createGitHubInstallationPlaceholder,
+  upsertGitHubInstallation,
 } = require("../models/GitHubInstallation");
 
 const createHttpError = (message, statusCode) => {
@@ -26,6 +27,11 @@ const createHttpError = (message, statusCode) => {
 const parseInteger = (value) => {
 	const parsed = Number.parseInt(value, 10);
 	return Number.isInteger(parsed) ? parsed : null;
+};
+
+const isValidUUID = (id) => {
+	const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+	return id && uuidRegex.test(String(id));
 };
 
 const normalizeRepositoryInput = (payload = {}) => ({
@@ -43,7 +49,7 @@ const normalizeRepositoryInput = (payload = {}) => ({
 });
 
 const ensureUserOwnsInstallation = async ({ installationId, userId, queryFn }) => {
-	if (!userId) {
+	if (!isValidUUID(userId)) {
 		return;
 	}
 
@@ -58,7 +64,7 @@ const ensureUserOwnsInstallation = async ({ installationId, userId, queryFn }) =
 };
 
 const ensureProjectAccessForUser = async ({ projectId, userId, queryFn }) => {
-	if (!userId) {
+	if (!isValidUUID(userId)) {
 		return;
 	}
 
@@ -156,9 +162,33 @@ const createRepository = async ({ payload, queryFn }) => {
 	return createOrUpdateUnassignedRepository({ payload, queryFn });
 };
 
-const syncRepositoriesForIntegration = async ({ installationId, repositories, queryFn = undefined }) => {
+const syncRepositoriesForIntegration = async ({ installationId, repositories, userId, queryFn = undefined }) => {
 	if (!Array.isArray(repositories) || repositories.length === 0) {
 		throw createHttpError("repositories must be a non-empty array", 400);
+	}
+
+	// Validate userId is a proper UUID (prevent GitHub integer IDs from causing DB errors)
+	let validUserId = isValidUUID(userId) ? userId : null;
+
+	if (installationId !== undefined) {
+		const firstRepo = repositories[0];
+		let accountLogin = null;
+		let accountType = "User";
+
+		if (firstRepo.owner) {
+			accountLogin = firstRepo.owner.login || firstRepo.owner.name;
+			accountType = firstRepo.owner.type || "User";
+		} else if (firstRepo.full_name || firstRepo.fullName) {
+			const fullName = firstRepo.full_name || firstRepo.fullName;
+			accountLogin = fullName.split('/')[0];
+		}
+
+		await upsertGitHubInstallation({
+			installationId,
+			userId: validUserId,
+			accountLogin,
+			accountType,
+		});
 	}
 
 	const normalizedRepositories = repositories.map((repository) => {
@@ -194,11 +224,12 @@ const syncRepositoriesForIntegration = async ({ installationId, repositories, qu
 const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = undefined }) => {
 	const normalized = normalizeRepositoryInput(payload);
 	const requestedStatus = payload.status || "pending";
+	const validUserId = isValidUUID(userId) ? userId : null;
 
 	if (normalized.repositoryId) {
-		const existingRepository = userId
+		const existingRepository = validUserId
 			? await findRepositoryByIdForUser(
-					{ repositoryId: normalized.repositoryId, userId },
+					{ repositoryId: normalized.repositoryId, userId: validUserId },
 					queryFn
 			  )
 			: await findRepositoryById(normalized.repositoryId, queryFn);
@@ -231,16 +262,16 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 	if (normalized.installationId && normalized.githubRepoId) {
 		await ensureUserOwnsInstallation({
 			installationId: normalized.installationId,
-			userId,
+			userId: validUserId,
 			queryFn,
 		});
 
-		const unassignedRepository = userId
+		const unassignedRepository = validUserId
 			? await findUnassignedRepositoryByInstallationAndGithubForUser(
 					{
 						installationId: normalized.installationId,
 						githubRepoId: normalized.githubRepoId,
-						userId,
+						userId: validUserId,
 					},
 					queryFn
 			  )
@@ -269,7 +300,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 	validateRepositoryIdentity(normalized);
 	await ensureUserOwnsInstallation({
 		installationId: normalized.installationId,
-		userId,
+		userId: validUserId,
 		queryFn,
 	});
 
@@ -291,7 +322,7 @@ const getUnassignedRepositoriesByInstallation = async ({ installationId, userId 
 		throw createHttpError("installation_id is required", 400);
 	}
 
-	if (!userId) {
+	if (!isValidUUID(userId)) {
 		throw createHttpError("Authenticated user is required", 401);
 	}
 
@@ -307,7 +338,7 @@ const getUnassignedRepositoriesByInstallation = async ({ installationId, userId 
 };
 
 const getRepositoryById = async ({ repositoryId, userId }) => {
-	if (!userId) {
+	if (!isValidUUID(userId)) {
 		throw createHttpError("Authenticated user is required", 401);
 	}
 
@@ -320,6 +351,10 @@ const getRepositoryById = async ({ repositoryId, userId }) => {
 };
 
 const getRepositoriesByProject = async ({ projectId, userId, queryFn = undefined }) => {
+	if (!isValidUUID(userId)) {
+		throw createHttpError("Authenticated user is required", 401);
+	}
+
 	await ensureProjectAccessForUser({
 		projectId,
 		userId,
@@ -333,6 +368,10 @@ const getRepositoryInProject = async (
 	{ projectId, repositoryId, userId },
 	queryFn = undefined
 ) => {
+	if (!isValidUUID(userId)) {
+		throw createHttpError("Authenticated user is required", 401);
+	}
+
 	await ensureProjectAccessForUser({
 		projectId,
 		userId,
