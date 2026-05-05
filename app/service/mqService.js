@@ -5,6 +5,7 @@ const protoRoot = require("../protos/documentation_service.pb");
 const {
 	RABBITMQ_URL,
 	MQ_INTEGRATION_QUEUE,
+	MQ_PLATFORM_SYNC_QUEUE,
 	MQ_DEAD_LETTER_QUEUE,
 	MQ_PUBLISH_PERSISTENT,
 	RABBITMQ_CONNECT_RETRIES,
@@ -119,6 +120,7 @@ class RabbitMQService {
 		this.channel = null;
 		this.connectionPromise = null;
 		this.isClosing = false;
+		this.consumerTag = null;
 	}
 
 	async connect() {
@@ -183,6 +185,7 @@ class RabbitMQService {
 			this.connection = null;
 			this.channel = null;
 			this.connectionPromise = null;
+			this.consumerTag = null;
 		};
 
 		this.connection.once("error", (error) => {
@@ -303,6 +306,136 @@ class RabbitMQService {
 			this.channel = null;
 			this.connectionPromise = null;
 			this.isClosing = false;
+		}
+	}
+
+	/**
+	 * Decode a protobuf message from a buffer
+	 * @param {Buffer} buffer - Encoded protobuf message
+	 * @param {string} messageType - Full message type path (e.g., "documentation.PlatformSyncRequest")
+	 * @returns {Object} Decoded message
+	 */
+	decodeProtobufMessage(buffer, messageType) {
+		const [packageName, ...typePath] = messageType.split(".");
+		const root = protoRoot[packageName] || protoRoot;
+		const MessageType = typePath.reduce((acc, part) => acc?.[part], root);
+
+		if (!MessageType) {
+			const error = new Error(`Message type ${messageType} not found in protobuf schema`);
+			error.statusCode = 400;
+			throw error;
+		}
+
+		try {
+			const decodedMessage = MessageType.decode(buffer);
+			return MessageType.toObject(decodedMessage, {
+				enums: String,
+				bytes: Buffer,
+				defaults: true,
+				arrays: true,
+				objects: true,
+				oneofs: true,
+			});
+		} catch (error) {
+			const decodeError = new Error(`Failed to decode protobuf message: ${error.message}`);
+			decodeError.statusCode = 400;
+			throw decodeError;
+		}
+	}
+
+	/**
+	 * Start consuming from the platform sync queue
+	 * @param {Function} handler - Async function to handle PlatformSyncRequest messages
+	 * @param {Object} options - Consumer options
+	 */
+	async consumePlatformSync(handler, options = {}) {
+		if (typeof handler !== "function") {
+			throw new Error("handler must be a function");
+		}
+
+		await this.connect();
+
+		const { prefetch = 1, queue = MQ_PLATFORM_SYNC_QUEUE } = options;
+
+		// Assert the queue exists
+		await this.channel.assertQueue(queue, { durable: true });
+
+		// Set prefetch to ensure fair distribution
+		await this.channel.prefetch(prefetch);
+
+		logger.info({ queue }, "Starting PlatformSyncRequest consumer");
+
+		const { consumerTag } = await this.channel.consume(queue, async (message) => {
+			if (!message) {
+				logger.warn("Consumer cancelled or channel closed");
+				return;
+			}
+
+			const correlationId = message.properties.correlationId || randomUUID();
+			const deliveryTag = message.fields.deliveryTag;
+
+			try {
+				const messageType = message.properties.headers?.["x-message-type"] || "documentation.PlatformSyncRequest";
+				const payload = this.decodeProtobufMessage(message.content, messageType);
+
+				logger.info(
+					{
+						correlationId,
+						installationId: payload.installation_id,
+						repositoriesCount: payload.repositories?.length || 0,
+					},
+					"Processing PlatformSyncRequest"
+				);
+
+				// Call the handler with the decoded message
+				await handler(payload, {
+					correlationId,
+					deliveryId: message.properties.deliveryId,
+					headers: message.properties.headers,
+				});
+
+				// Acknowledge the message on success
+				this.channel.ack(message);
+				logger.debug({ correlationId }, "Message acknowledged");
+			} catch (error) {
+				logger.error(
+					{ err: error, correlationId, deliveryTag },
+					"Error processing PlatformSyncRequest"
+				);
+
+				// Retry only transient failures. Validation/business errors should not loop forever.
+				const statusCode = Number(error?.statusCode);
+				const isTransientStatus = Number.isInteger(statusCode) && statusCode >= 500;
+				const shouldRequeue = !options.noRequeue && (error?.retryable === true || isTransientStatus);
+				this.channel.nack(message, false, shouldRequeue);
+
+				if (!shouldRequeue) {
+					logger.warn(
+						{ correlationId, error: error.message },
+						"Message sent to dead letter queue"
+					);
+				}
+			}
+		});
+		this.consumerTag = consumerTag;
+	}
+
+	/**
+	 * Stop consuming from a queue
+	 * @param {string} queue - Queue name (used for logging only)
+	 */
+	async stopConsuming(queue = MQ_PLATFORM_SYNC_QUEUE) {
+		if (!this.channel || !this.consumerTag) {
+			return;
+		}
+
+		const tag = this.consumerTag;
+		try {
+			await this.channel.cancel(tag);
+			this.consumerTag = null;
+			logger.info({ queue, consumerTag: tag }, "Stopped consuming from queue");
+		} catch (error) {
+			logger.error({ err: error, queue, consumerTag: tag }, "Error stopping consumer");
 		}
 	}
 }

@@ -388,6 +388,13 @@ message TaskResult {
 //  Service Messages  (RPC-like, used by the gateway / API)
 // ============================================================
 
+message PlatformSyncRequest {
+  string installation_id = 1;
+  string delivery_id = 2;
+  string user_id = 3;
+  repeated InitRepository repositories = 4;
+}
+
 message InitializeRequest {
   string installation_id = 1;
   string repository_full_name = 2;
