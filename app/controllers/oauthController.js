@@ -6,9 +6,7 @@ const {
 	signupWithGoogle,
 	loginWithGoogle,
 	loginWithGoogleToken,
-	signupWithGoogleToken,
 	loginWithGithubToken,
-	signupWithGithubToken,
 } = require("../service/oauthService");
 const { issueAuthTokens } = require("../service/authService");
 
