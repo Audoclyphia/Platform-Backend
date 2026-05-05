@@ -368,9 +368,138 @@ const loginWithGoogle = async ({ code, redirectUri }) => {
 	return user;
 };
 
+const loginWithGoogleToken = async ({ accessToken }) => {
+	const profile = await fetchGoogleProfile(accessToken);
+
+	const provider = await findOAuthProvider({
+		provider: googleProviderName,
+		providerUserId: profile.providerUserId,
+	});
+
+	if (!provider) {
+		// Fallback: try to sign up if it's the first time
+		return signupWithGoogleToken({ accessToken });
+	}
+
+	await updateOAuthProviderToken({
+		id: provider.id,
+		accessToken: accessToken,
+		refreshToken: null, // NextAuth handles refresh
+		tokenExpiresAt: null,
+		scopes: null,
+	});
+
+	const user = await findUserById(provider.user_id);
+	if (!user) {
+		throw createHttpError("User account linked to Google provider was not found", 404);
+	}
+
+	return user;
+};
+
+const signupWithGoogleToken = async ({ accessToken }) => {
+	const profile = await fetchGoogleProfile(accessToken);
+
+	const existingProvider = await findOAuthProvider({
+		provider: googleProviderName,
+		providerUserId: profile.providerUserId,
+	});
+
+	if (existingProvider) {
+		return loginWithGoogleToken({ accessToken });
+	}
+
+	let user = await findUserByEmail(profile.email);
+	if (!user) {
+		user = await createUser({
+			email: profile.email,
+			displayName: profile.displayName,
+			avatarUrl: profile.avatarUrl,
+		});
+	}
+
+	await createOAuthProvider({
+		userId: user.id,
+		provider: googleProviderName,
+		providerUserId: profile.providerUserId,
+		accessToken: accessToken,
+		refreshToken: null,
+		scopes: null,
+		tokenExpiresAt: null,
+	});
+
+	return user;
+};
+
+const loginWithGithubToken = async ({ accessToken }) => {
+	const profile = await fetchGithubProfile(accessToken);
+
+	const provider = await findOAuthProvider({
+		provider: githubProviderName,
+		providerUserId: profile.providerUserId,
+	});
+
+	if (!provider) {
+		return signupWithGithubToken({ accessToken });
+	}
+
+	await updateOAuthProviderToken({
+		id: provider.id,
+		accessToken: accessToken,
+		refreshToken: null,
+		tokenExpiresAt: null,
+		scopes: null,
+	});
+
+	const user = await findUserById(provider.user_id);
+	if (!user) {
+		throw createHttpError("User account linked to GitHub provider was not found", 404);
+	}
+
+	return user;
+};
+
+const signupWithGithubToken = async ({ accessToken }) => {
+	const profile = await fetchGithubProfile(accessToken);
+
+	const existingProvider = await findOAuthProvider({
+		provider: githubProviderName,
+		providerUserId: profile.providerUserId,
+	});
+
+	if (existingProvider) {
+		return loginWithGithubToken({ accessToken });
+	}
+
+	let user = await findUserByEmail(profile.email);
+	if (!user) {
+		user = await createUser({
+			email: profile.email,
+			displayName: profile.displayName,
+			avatarUrl: profile.avatarUrl,
+		});
+	}
+
+	await createOAuthProvider({
+		userId: user.id,
+		provider: githubProviderName,
+		providerUserId: profile.providerUserId,
+		accessToken: accessToken,
+		refreshToken: null,
+		scopes: null,
+		tokenExpiresAt: null,
+	});
+
+	return user;
+};
+
 module.exports = {
 	signupWithGithub,
 	loginWithGithub,
 	signupWithGoogle,
 	loginWithGoogle,
+	loginWithGoogleToken,
+	signupWithGoogleToken,
+	loginWithGithubToken,
+	signupWithGithubToken,
 };

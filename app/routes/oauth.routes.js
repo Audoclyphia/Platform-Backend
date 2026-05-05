@@ -4,6 +4,8 @@ const {
 	githubLogin,
 	googleSignup,
 	googleLogin,
+	googleTokenLogin,
+	githubTokenLogin,
 } = require("../controllers/oauthController");
 const validateRequest = require("../middleware/validateRequest");
 const { createRateLimiter } = require("../middleware/rateLimiter");
@@ -21,5 +23,7 @@ router.post("/github/signup", oauthRateLimiter, validateRequest(validateOAuthCod
 router.post("/github/login", oauthRateLimiter, validateRequest(validateOAuthCodePayload), githubLogin);
 router.post("/google/signup", oauthRateLimiter, validateRequest(validateOAuthCodePayload), googleSignup);
 router.post("/google/login", oauthRateLimiter, validateRequest(validateOAuthCodePayload), googleLogin);
+router.post("/google/token", oauthRateLimiter, googleTokenLogin);
+router.post("/github/token", oauthRateLimiter, githubTokenLogin);
 
 module.exports = router;
