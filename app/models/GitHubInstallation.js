@@ -13,7 +13,7 @@ const findGitHubInstallationById = async ({ installationId }, queryFn = query) =
 
 const findGitHubInstallationByIdForUser = async ({ installationId, userId }, queryFn = query) => {
 	const result = await queryFn(
-		`SELECT id, user_id, installation_id, account_login, account_type, suspended_at
+		`SELECT id, user_id, installation_id, account_login, account_type, suspended_at, created_at, updated_at
 		 FROM github_installations
 		 WHERE installation_id = $1
 			AND user_id = $2`,
@@ -21,6 +21,21 @@ const findGitHubInstallationByIdForUser = async ({ installationId, userId }, que
 	);
 
 	return result.rows[0] || null;
+};
+
+const listGitHubInstallationsByUserId = async ({ userId, includeSuspended = false }, queryFn = query) => {
+	const suspendedFilter = includeSuspended ? "" : "AND suspended_at IS NULL";
+	
+	const result = await queryFn(
+		`SELECT id, user_id, installation_id, account_login, account_type, suspended_at, created_at, updated_at
+		 FROM github_installations
+		 WHERE user_id = $1
+			${suspendedFilter}
+		 ORDER BY created_at DESC`,
+		[userId]
+	);
+
+	return result.rows;
 };
 
 const createGitHubInstallationPlaceholder = async (
@@ -66,6 +81,7 @@ const upsertGitHubInstallation = async (
 module.exports = {
 	findGitHubInstallationById,
 	findGitHubInstallationByIdForUser,
+	listGitHubInstallationsByUserId,
 	createGitHubInstallationPlaceholder,
 	upsertGitHubInstallation,
 };

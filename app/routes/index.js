@@ -3,6 +3,7 @@ const oauthRoutes = require("./oauth.routes");
 const authRoutes = require("./auth.routes");
 const projectRoutes = require("./project.routes");
 const repositoryRoutes = require("./repository.routes");
+const githubRoutes = require("./github.routes");
 
 const router = express.Router();
 
@@ -17,5 +18,6 @@ router.use("/oauth", oauthRoutes);
 router.use("/auth", authRoutes);
 router.use("/projects", projectRoutes);
 router.use("/repositories", repositoryRoutes);
+router.use("/github", githubRoutes);
 
 module.exports = router;
