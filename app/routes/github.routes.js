@@ -1,7 +1,7 @@
 const express = require("express");
 const { authenticate } = require("../middleware/auth");
 const { createRateLimiter } = require("../middleware/rateLimiter");
-const { listUserInstallationsHandler } = require("../controllers/githubController");
+const { listUserInstallationsHandler, linkInstallationHandler } = require("../controllers/githubController");
 
 const router = express.Router();
 
@@ -18,5 +18,13 @@ const githubRateLimiter = createRateLimiter({
  *   - include_suspended (boolean): Include suspended installations (default: false)
  */
 router.get("/installations", githubRateLimiter, authenticate, listUserInstallationsHandler);
+
+/**
+ * POST /github/installations
+ * Link a GitHub installation to the authenticated user
+ * Body:
+ *   - installationId (number|string)
+ */
+router.post("/installations", githubRateLimiter, authenticate, linkInstallationHandler);
 
 module.exports = router;

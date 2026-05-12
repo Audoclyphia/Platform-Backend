@@ -2,7 +2,13 @@ const { query } = require("../config/database");
 
 const findGitHubInstallationById = async ({ installationId }, queryFn = query) => {
 	const result = await queryFn(
-		`SELECT id, user_id, installation_id, account_login, account_type, suspended_at
+		`SELECT 
+			id, 
+			user_id AS "userId", 
+			installation_id AS "installationId", 
+			account_login AS "accountLogin", 
+			account_type AS "accountType", 
+			suspended_at AS "suspendedAt"
 		 FROM github_installations
 		 WHERE installation_id = $1`,
 		[installationId]
@@ -13,7 +19,15 @@ const findGitHubInstallationById = async ({ installationId }, queryFn = query) =
 
 const findGitHubInstallationByIdForUser = async ({ installationId, userId }, queryFn = query) => {
 	const result = await queryFn(
-		`SELECT id, user_id, installation_id, account_login, account_type, suspended_at, created_at, updated_at
+		`SELECT 
+			id, 
+			user_id AS "userId", 
+			installation_id AS "installationId", 
+			account_login AS "accountLogin", 
+			account_type AS "accountType", 
+			suspended_at AS "suspendedAt", 
+			created_at AS "createdAt", 
+			updated_at AS "updatedAt"
 		 FROM github_installations
 		 WHERE installation_id = $1
 			AND user_id = $2`,
@@ -27,7 +41,15 @@ const listGitHubInstallationsByUserId = async ({ userId, includeSuspended = fals
 	const suspendedFilter = includeSuspended ? "" : "AND suspended_at IS NULL";
 	
 	const result = await queryFn(
-		`SELECT id, user_id, installation_id, account_login, account_type, suspended_at, created_at, updated_at
+		`SELECT 
+			id, 
+			user_id AS "userId", 
+			installation_id AS "installationId", 
+			account_login AS "accountLogin", 
+			account_type AS "accountType", 
+			suspended_at AS "suspendedAt", 
+			created_at AS "createdAt", 
+			updated_at AS "updatedAt"
 		 FROM github_installations
 		 WHERE user_id = $1
 			${suspendedFilter}
@@ -50,7 +72,7 @@ const createGitHubInstallationPlaceholder = async (
 		 VALUES ($1, $2, $3)
 		 ON CONFLICT (installation_id)
 		 DO UPDATE SET updated_at = NOW()
-		 RETURNING id, user_id, installation_id, account_login, account_type, suspended_at`,
+		 RETURNING id, user_id AS "userId", installation_id AS "installationId", account_login AS "accountLogin", account_type AS "accountType", suspended_at AS "suspendedAt"`,
 		[installationId, safeLogin, safeType]
 	);
 
@@ -71,11 +93,23 @@ const upsertGitHubInstallation = async (
 			account_type = EXCLUDED.account_type,
 			suspended_at = EXCLUDED.suspended_at,
 			updated_at = NOW()
-		 RETURNING id, user_id, installation_id, account_login, account_type, suspended_at, created_at, updated_at`,
+		 RETURNING id, user_id AS "userId", installation_id AS "installationId", account_login AS "accountLogin", account_type AS "accountType", suspended_at AS "suspendedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
 		[installationId, userId, accountLogin, accountType, suspendedAt]
 	);
 
 	return result.rows[0];
+};
+
+const linkGitHubInstallationToUser = async ({ installationId, userId }, queryFn = query) => {
+	const result = await queryFn(
+		`UPDATE github_installations
+		 SET user_id = $2, updated_at = NOW()
+		 WHERE installation_id = $1
+		 RETURNING id, user_id AS "userId", installation_id AS "installationId", account_login AS "accountLogin", account_type AS "accountType", suspended_at AS "suspendedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
+		[installationId, userId]
+	);
+
+	return result.rows[0] || null;
 };
 
 module.exports = {
@@ -84,4 +118,5 @@ module.exports = {
 	listGitHubInstallationsByUserId,
 	createGitHubInstallationPlaceholder,
 	upsertGitHubInstallation,
+	linkGitHubInstallationToUser,
 };
