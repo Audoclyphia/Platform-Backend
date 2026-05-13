@@ -12,16 +12,11 @@ function validatePlatformSyncRepositories(repositories) {
 
 	for (const repo of repositories) {
 		const label = repo.full_name || repo.repository_id || "unknown";
-		if (!repo.language_validated) {
+		const p = repo.language_percentages || repo.languagePercentages;
+		if (!p || typeof p !== "object" || Object.keys(p).length === 0) {
 			return {
 				ok: false,
-				reason: `repository ${label} language_validated must be true`,
-			};
-		}
-		if (!Array.isArray(repo.validated_languages) || repo.validated_languages.length === 0) {
-			return {
-				ok: false,
-				reason: `repository ${label} missing validated_languages`,
+				reason: `repository ${label} missing language_percentages`,
 			};
 		}
 	}

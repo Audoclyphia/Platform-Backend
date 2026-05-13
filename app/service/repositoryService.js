@@ -9,6 +9,7 @@ const {
 	listUnassignedRepositoriesByInstallationIdForUser,
 	findRepositoryInProject,
 	deleteRepositoryFromProject,
+	deleteRepositoryByInstallationAndGithub,
 } = require("../models/Repository");
 const { findProjectAccess } = require("../models/Project");
 const {
@@ -17,6 +18,7 @@ const {
 	createGitHubInstallationPlaceholder,
   upsertGitHubInstallation,
 } = require("../models/GitHubInstallation");
+const logger = require("../utils/logger");
 
 const createHttpError = (message, statusCode) => {
 	const error = new Error(message);
@@ -125,9 +127,55 @@ const ensureInstallationExistsForIntegration = async ({
 	);
 };
 
+const checkIsRepositorySupported = (payload) => {
+	const languages = payload.language_percentages || payload.languagePercentages || payload.languages;
+	if (!languages || typeof languages !== 'object') {
+		logger.warn(`No language_percentages found for repository: ${payload.full_name}`);
+		return false;
+	}
+
+	let totalValue = 0;
+	let supportedValue = 0;
+	const supportedList = ["python", "javascript", "java", "c++", "cpp", "c"];
+
+	logger.info(`Repo ${payload.full_name} has languages:}`)
+
+	for (const [lang, val] of Object.entries(languages)) {
+		let numVal = val;
+		if (typeof val === 'string') {
+			numVal = Number.parseFloat(val.replace(/[^0-9.]/g, ''));
+		} else {
+			numVal = Number(val);
+		}
+		logger.info(`Language: ${lang}, Value: ${val}, NumVal: ${numVal}`)
+
+		if (Number.isNaN(numVal)) continue;
+
+		totalValue += numVal;
+		
+		// Clean up the language string to remove any terminal tree characters or emojis
+		const cleanLang = lang.replace(/[^a-zA-Z+]/g, '').toLowerCase();
+		
+		if (supportedList.includes(cleanLang)) {
+			supportedValue += numVal;
+		}
+	}
+
+	if (totalValue === 0) return false;
+
+	const ratio = supportedValue / totalValue;
+	const isSupported = ratio >= 0.30;
+	
+	logger.info(`Repository ${payload.full_name} language support checked. Ratio: ${(ratio * 100).toFixed(2)}%, Supported: ${isSupported}`);
+	
+	return isSupported;
+};
+
 const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined }) => {
 	const normalized = normalizeRepositoryInput(payload);
 	validateRepositoryIdentity(normalized);
+
+	const isSupported = checkIsRepositorySupported(payload);
 
 	const existing = await findUnassignedRepositoryByInstallationAndGithub({
 		installationId: normalized.installationId,
@@ -141,6 +189,7 @@ const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined
 			fullName: normalized.fullName,
 			defaultBranch: normalized.defaultBranch,
 			isPrivate: normalized.isPrivate,
+			isSupported,
 			status: payload.status || existing.status || "pending",
 			queryFn,
 		});
@@ -153,6 +202,7 @@ const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined
 		fullName: normalized.fullName,
 		defaultBranch: normalized.defaultBranch,
 		isPrivate: normalized.isPrivate,
+		isSupported,
 		status: payload.status || "pending",
 		queryFn,
 	});
@@ -162,15 +212,17 @@ const createRepository = async ({ payload, queryFn }) => {
 	return createOrUpdateUnassignedRepository({ payload, queryFn });
 };
 
-const syncRepositoriesForIntegration = async ({ installationId, repositories, userId, queryFn = undefined }) => {
-	if (!Array.isArray(repositories) || repositories.length === 0) {
-		throw createHttpError("repositories must be a non-empty array", 400);
+const syncRepositoriesForIntegration = async ({ installationId, repositories, removedRepositoryIds = [], userId, queryFn = undefined }) => {
+	if (!Array.isArray(repositories) || (repositories.length === 0 && removedRepositoryIds.length === 0)) {
+		throw createHttpError("repositories or removedRepositoryIds must be non-empty arrays", 400);
 	}
+
+	logger.info(`Syncing ${repositories.length} repositories and removing ${removedRepositoryIds.length} for installation ${installationId}`);
 
 	// Validate userId is a proper UUID (prevent GitHub integer IDs from causing DB errors)
 	let validUserId = isValidUUID(userId) ? userId : null;
 
-	if (installationId !== undefined) {
+	if (installationId !== undefined && repositories.length > 0) {
 		const firstRepo = repositories[0];
 		let accountLogin = null;
 		let accountType = "User";
@@ -218,6 +270,17 @@ const syncRepositoriesForIntegration = async ({ installationId, repositories, us
 		results.push(repository);
 	}
 
+	for (const githubRepoIdStr of removedRepositoryIds) {
+		const githubRepoId = parseInteger(githubRepoIdStr);
+		if (githubRepoId) {
+			await deleteRepositoryByInstallationAndGithub({
+				installationId: parsedInstallationId,
+				githubRepoId,
+			}, queryFn);
+			logger.info(`Deleted repository with github ID ${githubRepoId} from installation ${parsedInstallationId}`);
+		}
+	}
+
 	return results;
 };
 
@@ -245,6 +308,8 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 			throw createHttpError("Repository is already assigned to another project", 409);
 		}
 
+		const isSupported = checkIsRepositorySupported(payload);
+
 		return updateRepository({
 			repositoryId: normalized.repositoryId,
 			projectId,
@@ -254,6 +319,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 				normalized.isPrivate !== undefined
 					? normalized.isPrivate
 					: existingRepository.is_private,
+			isSupported,
 			status: requestedStatus,
 			queryFn,
 		});
@@ -282,6 +348,8 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 			  });
 
 		if (unassignedRepository) {
+			const isSupported = checkIsRepositorySupported(payload);
+
 			return updateRepository({
 				repositoryId: unassignedRepository.id,
 				projectId,
@@ -291,6 +359,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 					normalized.isPrivate !== undefined
 						? normalized.isPrivate
 						: unassignedRepository.is_private,
+				isSupported,
 				status: requestedStatus,
 				queryFn,
 			});
@@ -304,6 +373,8 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 		queryFn,
 	});
 
+	const isSupported = checkIsRepositorySupported(payload);
+
 	return createRepositoryRecord({
 		projectId,
 		installationId: normalized.installationId,
@@ -311,6 +382,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 		fullName: normalized.fullName,
 		defaultBranch: normalized.defaultBranch,
 		isPrivate: normalized.isPrivate,
+		isSupported,
 		status: requestedStatus,
 		queryFn,
 	});

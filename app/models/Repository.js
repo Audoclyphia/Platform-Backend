@@ -1,7 +1,7 @@
 const { query } = require("../config/database");
 
 const REPOSITORY_COLUMNS =
-	"id, project_id, installation_id, github_repo_id, full_name, default_branch, is_private, status, last_synced_at, created_at, updated_at";
+	"repositories.id, repositories.project_id, repositories.installation_id, repositories.github_repo_id, repositories.full_name, repositories.default_branch, repositories.is_private, repositories.is_supported, repositories.status, repositories.last_synced_at, repositories.created_at, repositories.updated_at";
 
 const createRepository = async ({
 	projectId,
@@ -10,6 +10,7 @@ const createRepository = async ({
 	fullName,
 	defaultBranch,
 	isPrivate,
+	isSupported,
 	status,
 	queryFn = query,
 }) => {
@@ -21,9 +22,10 @@ const createRepository = async ({
 			full_name,
 			default_branch,
 			is_private,
+			is_supported,
 			status
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING ${REPOSITORY_COLUMNS}`,
 		[
 			projectId || null,
@@ -32,6 +34,7 @@ const createRepository = async ({
 			fullName,
 			defaultBranch || "main",
 			isPrivate ?? true,
+			isSupported ?? false,
 			status || "pending",
 		]
 	);
@@ -45,6 +48,7 @@ const updateRepository = async ({
 	fullName,
 	defaultBranch,
 	isPrivate,
+	isSupported,
 	status,
 	lastSyncedAt,
 	queryFn = query,
@@ -78,6 +82,12 @@ const updateRepository = async ({
 	if (isPrivate !== undefined) {
 		setClauses.push(`is_private = $${paramIndex}`);
 		values.push(isPrivate);
+		paramIndex += 1;
+	}
+
+	if (isSupported !== undefined) {
+		setClauses.push(`is_supported = $${paramIndex}`);
+		values.push(isSupported);
 		paramIndex += 1;
 	}
 
@@ -136,9 +146,9 @@ const findRepositoryById = async (repositoryId, queryFn = query) => {
 const findRepositoryByIdForUser = async ({ repositoryId, userId }, queryFn = query) => {
 	const result = await queryFn(
 		`SELECT ${REPOSITORY_COLUMNS}
-		 FROM repositories r
-		 INNER JOIN github_installations gi ON gi.installation_id = r.installation_id
-		 WHERE r.id = $1
+		 FROM repositories
+		 INNER JOIN github_installations gi ON gi.installation_id = repositories.installation_id
+		 WHERE repositories.id = $1
 			AND gi.user_id = $2`,
 		[repositoryId, userId]
 	);
@@ -171,13 +181,13 @@ const findUnassignedRepositoryByInstallationAndGithubForUser = async (
 ) => {
 	const result = await queryFn(
 		`SELECT ${REPOSITORY_COLUMNS}
-		 FROM repositories r
-		 INNER JOIN github_installations gi ON gi.installation_id = r.installation_id
-		 WHERE r.installation_id = $1
-			AND r.github_repo_id = $2
-			AND r.project_id IS NULL
+		 FROM repositories
+		 INNER JOIN github_installations gi ON gi.installation_id = repositories.installation_id
+		 WHERE repositories.installation_id = $1
+			AND repositories.github_repo_id = $2
+			AND repositories.project_id IS NULL
 			AND gi.user_id = $3
-		 ORDER BY r.updated_at DESC
+		 ORDER BY repositories.updated_at DESC
 		 LIMIT 1`,
 		[installationId, githubRepoId, userId]
 	);
@@ -204,12 +214,12 @@ const listUnassignedRepositoriesByInstallationIdForUser = async (
 ) => {
 	const result = await queryFn(
 		`SELECT ${REPOSITORY_COLUMNS}
-		 FROM repositories r
-		 INNER JOIN github_installations gi ON gi.installation_id = r.installation_id
-		 WHERE r.installation_id = $1
-			AND r.project_id IS NULL
+		 FROM repositories
+		 INNER JOIN github_installations gi ON gi.installation_id = repositories.installation_id
+		 WHERE repositories.installation_id = $1
+			AND repositories.project_id IS NULL
 			AND gi.user_id = $2
-		 ORDER BY r.updated_at DESC`,
+		 ORDER BY repositories.updated_at DESC`,
 		[installationId, userId]
 	);
 
@@ -243,6 +253,18 @@ const deleteRepositoryFromProject = async ({ projectId, repositoryId }, queryFn 
 	return Boolean(result.rows[0]);
 };
 
+const deleteRepositoryByInstallationAndGithub = async ({ installationId, githubRepoId }, queryFn = query) => {
+	const result = await queryFn(
+		`DELETE FROM repositories
+		 WHERE installation_id = $1
+			AND github_repo_id = $2
+		 RETURNING id`,
+		[installationId, githubRepoId]
+	);
+
+	return Boolean(result.rows[0]);
+};
+
 module.exports = {
 	createRepository,
 	updateRepository,
@@ -255,4 +277,5 @@ module.exports = {
 	listUnassignedRepositoriesByInstallationIdForUser,
 	findRepositoryInProject,
 	deleteRepositoryFromProject,
+	deleteRepositoryByInstallationAndGithub,
 };

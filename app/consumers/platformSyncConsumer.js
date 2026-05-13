@@ -22,7 +22,7 @@ const {
  * @param {Object} context.headers - Message headers
  */
 async function handlePlatformSync(payload, context) {
-	const { installation_id, delivery_id, user_id, repositories } = payload;
+	const { installation_id, delivery_id, user_id, repositories, removed_repository_ids } = payload;
 	const { correlationId } = context;
 
 	logger.info(
@@ -32,6 +32,8 @@ async function handlePlatformSync(payload, context) {
 			deliveryId: delivery_id,
 			userId: user_id,
 			repositoriesCount: repositories?.length || 0,
+			removedCount: removed_repository_ids?.length || 0,
+			sampleLanguages: repositories?.[0]?.language_percentages || repositories?.[0]?.languagePercentages,
 		},
 		"Handling PlatformSyncRequest from GitHub Integration Service"
 	);
@@ -46,30 +48,34 @@ async function handlePlatformSync(payload, context) {
 			throw validationError;
 		}
 
-		if (!Array.isArray(repositories) || repositories.length === 0) {
-			const validationError = new Error("repositories array must be non-empty");
+		if ((!Array.isArray(repositories) || repositories.length === 0) && (!Array.isArray(removed_repository_ids) || removed_repository_ids.length === 0)) {
+			const validationError = new Error("repositories or removed_repository_ids array must be non-empty");
 			validationError.statusCode = 400;
 			throw validationError;
 		}
 
-		const langCheck = validatePlatformSyncRepositories(repositories);
-		if (!langCheck.ok) {
-			const validationError = new Error(langCheck.reason);
-			validationError.statusCode = 400;
-			throw validationError;
+		if (repositories && repositories.length > 0) {
+			const langCheck = validatePlatformSyncRepositories(repositories);
+			if (!langCheck.ok) {
+				const validationError = new Error(langCheck.reason);
+				validationError.statusCode = 400;
+				throw validationError;
+			}
 		}
 
 		// Process repositories through the existing service
 		const results = await syncRepositoriesForIntegration({
 			installationId: installation_id,
 			userId: user_id,
-			repositories: repositories.map((repo) => ({
+			repositories: (repositories || []).map((repo) => ({
 				repository_id: repo.repository_id,
 				installation_id: repo.installation_id,
 				github_repo_id: repo.github_repo_id,
 				full_name: repo.full_name,
 				default_branch: repo.default_branch,
+				language_percentages: repo.language_percentages || repo.languagePercentages,
 			})),
+			removedRepositoryIds: removed_repository_ids || [],
 		});
 
 		logger.info(

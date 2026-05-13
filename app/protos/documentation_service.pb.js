@@ -1659,6 +1659,24 @@ $root.documentation = (function() {
         return Commit;
     })();
 
+    /**
+     * ChangeStatus enum.
+     * @name documentation.ChangeStatus
+     * @enum {number}
+     * @property {number} ADDED=0 ADDED value
+     * @property {number} MODIFIED=1 MODIFIED value
+     * @property {number} DELETED=2 DELETED value
+     * @property {number} RENAMED=3 RENAMED value
+     */
+    documentation.ChangeStatus = (function() {
+        var valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "ADDED"] = 0;
+        values[valuesById[1] = "MODIFIED"] = 1;
+        values[valuesById[2] = "DELETED"] = 2;
+        values[valuesById[3] = "RENAMED"] = 3;
+        return values;
+    })();
+
     documentation.FileChange = (function() {
 
         /**
@@ -3632,6 +3650,7 @@ $root.documentation = (function() {
      * @property {number} UPDATE=2 UPDATE value
      * @property {number} REGENERATE=3 REGENERATE value
      * @property {number} VALIDATE=4 VALIDATE value
+     * @property {number} REPARSE=5 REPARSE value
      */
     documentation.TaskType = (function() {
         var valuesById = {}, values = Object.create(valuesById);
@@ -3640,6 +3659,7 @@ $root.documentation = (function() {
         values[valuesById[2] = "UPDATE"] = 2;
         values[valuesById[3] = "REGENERATE"] = 3;
         values[valuesById[4] = "VALIDATE"] = 4;
+        values[valuesById[5] = "REPARSE"] = 5;
         return values;
     })();
 
@@ -3917,6 +3937,7 @@ $root.documentation = (function() {
                 case 2:
                 case 3:
                 case 4:
+                case 5:
                     break;
                 }
             if (message.source_service != null && message.hasOwnProperty("source_service"))
@@ -3988,6 +4009,10 @@ $root.documentation = (function() {
             case "VALIDATE":
             case 4:
                 message.task_type = 4;
+                break;
+            case "REPARSE":
+            case 5:
+                message.task_type = 5;
                 break;
             }
             if (object.source_service != null)
@@ -5071,9 +5096,6 @@ $root.documentation = (function() {
          * @property {string|null} [github_repo_id] InitRepository github_repo_id
          * @property {string|null} [full_name] InitRepository full_name
          * @property {string|null} [default_branch] InitRepository default_branch
-         * @property {boolean|null} [language_validated] InitRepository language_validated
-         * @property {Array.<string>|null} [validated_languages] InitRepository validated_languages
-         * @property {Array.<string>|null} [unsupported_languages] InitRepository unsupported_languages
          * @property {Object.<string,number>|null} [language_percentages] InitRepository language_percentages
          */
 
@@ -5086,8 +5108,6 @@ $root.documentation = (function() {
          * @param {documentation.IInitRepository=} [properties] Properties to set
          */
         function InitRepository(properties) {
-            this.validated_languages = [];
-            this.unsupported_languages = [];
             this.language_percentages = {};
             if (properties)
                 for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
@@ -5136,30 +5156,6 @@ $root.documentation = (function() {
         InitRepository.prototype.default_branch = "";
 
         /**
-         * InitRepository language_validated.
-         * @member {boolean} language_validated
-         * @memberof documentation.InitRepository
-         * @instance
-         */
-        InitRepository.prototype.language_validated = false;
-
-        /**
-         * InitRepository validated_languages.
-         * @member {Array.<string>} validated_languages
-         * @memberof documentation.InitRepository
-         * @instance
-         */
-        InitRepository.prototype.validated_languages = $util.emptyArray;
-
-        /**
-         * InitRepository unsupported_languages.
-         * @member {Array.<string>} unsupported_languages
-         * @memberof documentation.InitRepository
-         * @instance
-         */
-        InitRepository.prototype.unsupported_languages = $util.emptyArray;
-
-        /**
          * InitRepository language_percentages.
          * @member {Object.<string,number>} language_percentages
          * @memberof documentation.InitRepository
@@ -5201,17 +5197,9 @@ $root.documentation = (function() {
                 writer.uint32(/* id 4, wireType 2 =*/34).string(message.full_name);
             if (message.default_branch != null && Object.hasOwnProperty.call(message, "default_branch"))
                 writer.uint32(/* id 5, wireType 2 =*/42).string(message.default_branch);
-            if (message.language_validated != null && Object.hasOwnProperty.call(message, "language_validated"))
-                writer.uint32(/* id 6, wireType 0 =*/48).bool(message.language_validated);
-            if (message.validated_languages != null && message.validated_languages.length)
-                for (var i = 0; i < message.validated_languages.length; ++i)
-                    writer.uint32(/* id 7, wireType 2 =*/58).string(message.validated_languages[i]);
-            if (message.unsupported_languages != null && message.unsupported_languages.length)
-                for (var i = 0; i < message.unsupported_languages.length; ++i)
-                    writer.uint32(/* id 8, wireType 2 =*/66).string(message.unsupported_languages[i]);
             if (message.language_percentages != null && Object.hasOwnProperty.call(message, "language_percentages"))
                 for (var keys = Object.keys(message.language_percentages), i = 0; i < keys.length; ++i)
-                    writer.uint32(/* id 9, wireType 2 =*/74).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 1 =*/17).double(message.language_percentages[keys[i]]).ldelim();
+                    writer.uint32(/* id 6, wireType 2 =*/50).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 1 =*/17).double(message.language_percentages[keys[i]]).ldelim();
             return writer;
         };
 
@@ -5269,22 +5257,6 @@ $root.documentation = (function() {
                         break;
                     }
                 case 6: {
-                        message.language_validated = reader.bool();
-                        break;
-                    }
-                case 7: {
-                        if (!(message.validated_languages && message.validated_languages.length))
-                            message.validated_languages = [];
-                        message.validated_languages.push(reader.string());
-                        break;
-                    }
-                case 8: {
-                        if (!(message.unsupported_languages && message.unsupported_languages.length))
-                            message.unsupported_languages = [];
-                        message.unsupported_languages.push(reader.string());
-                        break;
-                    }
-                case 9: {
                         if (message.language_percentages === $util.emptyObject)
                             message.language_percentages = {};
                         var end2 = reader.uint32() + reader.pos;
@@ -5357,23 +5329,6 @@ $root.documentation = (function() {
             if (message.default_branch != null && message.hasOwnProperty("default_branch"))
                 if (!$util.isString(message.default_branch))
                     return "default_branch: string expected";
-            if (message.language_validated != null && message.hasOwnProperty("language_validated"))
-                if (typeof message.language_validated !== "boolean")
-                    return "language_validated: boolean expected";
-            if (message.validated_languages != null && message.hasOwnProperty("validated_languages")) {
-                if (!Array.isArray(message.validated_languages))
-                    return "validated_languages: array expected";
-                for (var i = 0; i < message.validated_languages.length; ++i)
-                    if (!$util.isString(message.validated_languages[i]))
-                        return "validated_languages: string[] expected";
-            }
-            if (message.unsupported_languages != null && message.hasOwnProperty("unsupported_languages")) {
-                if (!Array.isArray(message.unsupported_languages))
-                    return "unsupported_languages: array expected";
-                for (var i = 0; i < message.unsupported_languages.length; ++i)
-                    if (!$util.isString(message.unsupported_languages[i]))
-                        return "unsupported_languages: string[] expected";
-            }
             if (message.language_percentages != null && message.hasOwnProperty("language_percentages")) {
                 if (!$util.isObject(message.language_percentages))
                     return "language_percentages: object expected";
@@ -5407,22 +5362,6 @@ $root.documentation = (function() {
                 message.full_name = String(object.full_name);
             if (object.default_branch != null)
                 message.default_branch = String(object.default_branch);
-            if (object.language_validated != null)
-                message.language_validated = Boolean(object.language_validated);
-            if (object.validated_languages) {
-                if (!Array.isArray(object.validated_languages))
-                    throw TypeError(".documentation.InitRepository.validated_languages: array expected");
-                message.validated_languages = [];
-                for (var i = 0; i < object.validated_languages.length; ++i)
-                    message.validated_languages[i] = String(object.validated_languages[i]);
-            }
-            if (object.unsupported_languages) {
-                if (!Array.isArray(object.unsupported_languages))
-                    throw TypeError(".documentation.InitRepository.unsupported_languages: array expected");
-                message.unsupported_languages = [];
-                for (var i = 0; i < object.unsupported_languages.length; ++i)
-                    message.unsupported_languages[i] = String(object.unsupported_languages[i]);
-            }
             if (object.language_percentages) {
                 if (typeof object.language_percentages !== "object")
                     throw TypeError(".documentation.InitRepository.language_percentages: object expected");
@@ -5446,10 +5385,6 @@ $root.documentation = (function() {
             if (!options)
                 options = {};
             var object = {};
-            if (options.arrays || options.defaults) {
-                object.validated_languages = [];
-                object.unsupported_languages = [];
-            }
             if (options.objects || options.defaults)
                 object.language_percentages = {};
             if (options.defaults) {
@@ -5458,7 +5393,6 @@ $root.documentation = (function() {
                 object.github_repo_id = "";
                 object.full_name = "";
                 object.default_branch = "";
-                object.language_validated = false;
             }
             if (message.repository_id != null && message.hasOwnProperty("repository_id"))
                 object.repository_id = message.repository_id;
@@ -5470,18 +5404,6 @@ $root.documentation = (function() {
                 object.full_name = message.full_name;
             if (message.default_branch != null && message.hasOwnProperty("default_branch"))
                 object.default_branch = message.default_branch;
-            if (message.language_validated != null && message.hasOwnProperty("language_validated"))
-                object.language_validated = message.language_validated;
-            if (message.validated_languages && message.validated_languages.length) {
-                object.validated_languages = [];
-                for (var j = 0; j < message.validated_languages.length; ++j)
-                    object.validated_languages[j] = message.validated_languages[j];
-            }
-            if (message.unsupported_languages && message.unsupported_languages.length) {
-                object.unsupported_languages = [];
-                for (var j = 0; j < message.unsupported_languages.length; ++j)
-                    object.unsupported_languages[j] = message.unsupported_languages[j];
-            }
             var keys2;
             if (message.language_percentages && (keys2 = Object.keys(message.language_percentages)).length) {
                 object.language_percentages = {};
@@ -5865,7 +5787,6 @@ $root.documentation = (function() {
          * Properties of a TaskWrapper.
          * @memberof documentation
          * @interface ITaskWrapper
-         * @property {string|null} [project_id] TaskWrapper project_id
          * @property {documentation.IInitializeTask|null} [initialize_task] TaskWrapper initialize_task
          * @property {documentation.IUpdateTask|null} [update_task] TaskWrapper update_task
          * @property {documentation.IProjectInitTask|null} [project_init_task] TaskWrapper project_init_task
@@ -5873,6 +5794,7 @@ $root.documentation = (function() {
          * @property {number|null} [retry_count] TaskWrapper retry_count
          * @property {google.protobuf.ITimestamp|null} [first_attempt_at] TaskWrapper first_attempt_at
          * @property {string|null} [dead_letter_reason] TaskWrapper dead_letter_reason
+         * @property {string|null} [project_id] TaskWrapper project_id
          */
 
         /**
@@ -5889,14 +5811,6 @@ $root.documentation = (function() {
                     if (properties[keys[i]] != null)
                         this[keys[i]] = properties[keys[i]];
         }
-
-        /**
-         * TaskWrapper project_id.
-         * @member {string} project_id
-         * @memberof documentation.TaskWrapper
-         * @instance
-         */
-        TaskWrapper.prototype.project_id = "";
 
         /**
          * TaskWrapper initialize_task.
@@ -5954,6 +5868,14 @@ $root.documentation = (function() {
          */
         TaskWrapper.prototype.dead_letter_reason = "";
 
+        /**
+         * TaskWrapper project_id.
+         * @member {string} project_id
+         * @memberof documentation.TaskWrapper
+         * @instance
+         */
+        TaskWrapper.prototype.project_id = "";
+
         // OneOf field names bound to virtual getters and setters
         var $oneOfFields;
 
@@ -5992,22 +5914,22 @@ $root.documentation = (function() {
         TaskWrapper.encode = function encode(message, writer) {
             if (!writer)
                 writer = $Writer.create();
-            if (message.project_id != null && Object.hasOwnProperty.call(message, "project_id"))
-                writer.uint32(/* id 1, wireType 2 =*/10).string(message.project_id);
             if (message.initialize_task != null && Object.hasOwnProperty.call(message, "initialize_task"))
-                $root.documentation.InitializeTask.encode(message.initialize_task, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+                $root.documentation.InitializeTask.encode(message.initialize_task, writer.uint32(/* id 1, wireType 2 =*/10).fork()).ldelim();
             if (message.update_task != null && Object.hasOwnProperty.call(message, "update_task"))
-                $root.documentation.UpdateTask.encode(message.update_task, writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
-            if (message.project_init_task != null && Object.hasOwnProperty.call(message, "project_init_task"))
-                $root.documentation.ProjectInitTask.encode(message.project_init_task, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
-            if (message.multi_agent_task != null && Object.hasOwnProperty.call(message, "multi_agent_task"))
-                $root.documentation.MultiAgentTask.encode(message.multi_agent_task, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+                $root.documentation.UpdateTask.encode(message.update_task, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
             if (message.retry_count != null && Object.hasOwnProperty.call(message, "retry_count"))
-                writer.uint32(/* id 6, wireType 0 =*/48).int32(message.retry_count);
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.retry_count);
             if (message.first_attempt_at != null && Object.hasOwnProperty.call(message, "first_attempt_at"))
-                $root.google.protobuf.Timestamp.encode(message.first_attempt_at, writer.uint32(/* id 7, wireType 2 =*/58).fork()).ldelim();
+                $root.google.protobuf.Timestamp.encode(message.first_attempt_at, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
             if (message.dead_letter_reason != null && Object.hasOwnProperty.call(message, "dead_letter_reason"))
-                writer.uint32(/* id 8, wireType 2 =*/66).string(message.dead_letter_reason);
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.dead_letter_reason);
+            if (message.project_init_task != null && Object.hasOwnProperty.call(message, "project_init_task"))
+                $root.documentation.ProjectInitTask.encode(message.project_init_task, writer.uint32(/* id 6, wireType 2 =*/50).fork()).ldelim();
+            if (message.multi_agent_task != null && Object.hasOwnProperty.call(message, "multi_agent_task"))
+                $root.documentation.MultiAgentTask.encode(message.multi_agent_task, writer.uint32(/* id 7, wireType 2 =*/58).fork()).ldelim();
+            if (message.project_id != null && Object.hasOwnProperty.call(message, "project_id"))
+                writer.uint32(/* id 8, wireType 2 =*/66).string(message.project_id);
             return writer;
         };
 
@@ -6045,35 +5967,35 @@ $root.documentation = (function() {
                     break;
                 switch (tag >>> 3) {
                 case 1: {
-                        message.project_id = reader.string();
-                        break;
-                    }
-                case 2: {
                         message.initialize_task = $root.documentation.InitializeTask.decode(reader, reader.uint32());
                         break;
                     }
-                case 3: {
+                case 2: {
                         message.update_task = $root.documentation.UpdateTask.decode(reader, reader.uint32());
                         break;
                     }
-                case 4: {
+                case 6: {
                         message.project_init_task = $root.documentation.ProjectInitTask.decode(reader, reader.uint32());
                         break;
                     }
-                case 5: {
+                case 7: {
                         message.multi_agent_task = $root.documentation.MultiAgentTask.decode(reader, reader.uint32());
                         break;
                     }
-                case 6: {
+                case 3: {
                         message.retry_count = reader.int32();
                         break;
                     }
-                case 7: {
+                case 4: {
                         message.first_attempt_at = $root.google.protobuf.Timestamp.decode(reader, reader.uint32());
                         break;
                     }
-                case 8: {
+                case 5: {
                         message.dead_letter_reason = reader.string();
+                        break;
+                    }
+                case 8: {
+                        message.project_id = reader.string();
                         break;
                     }
                 default:
@@ -6112,9 +6034,6 @@ $root.documentation = (function() {
             if (typeof message !== "object" || message === null)
                 return "object expected";
             var properties = {};
-            if (message.project_id != null && message.hasOwnProperty("project_id"))
-                if (!$util.isString(message.project_id))
-                    return "project_id: string expected";
             if (message.initialize_task != null && message.hasOwnProperty("initialize_task")) {
                 properties.task = 1;
                 {
@@ -6164,6 +6083,9 @@ $root.documentation = (function() {
             if (message.dead_letter_reason != null && message.hasOwnProperty("dead_letter_reason"))
                 if (!$util.isString(message.dead_letter_reason))
                     return "dead_letter_reason: string expected";
+            if (message.project_id != null && message.hasOwnProperty("project_id"))
+                if (!$util.isString(message.project_id))
+                    return "project_id: string expected";
             return null;
         };
 
@@ -6179,8 +6101,6 @@ $root.documentation = (function() {
             if (object instanceof $root.documentation.TaskWrapper)
                 return object;
             var message = new $root.documentation.TaskWrapper();
-            if (object.project_id != null)
-                message.project_id = String(object.project_id);
             if (object.initialize_task != null) {
                 if (typeof object.initialize_task !== "object")
                     throw TypeError(".documentation.TaskWrapper.initialize_task: object expected");
@@ -6210,6 +6130,8 @@ $root.documentation = (function() {
             }
             if (object.dead_letter_reason != null)
                 message.dead_letter_reason = String(object.dead_letter_reason);
+            if (object.project_id != null)
+                message.project_id = String(object.project_id);
             return message;
         };
 
@@ -6227,13 +6149,11 @@ $root.documentation = (function() {
                 options = {};
             var object = {};
             if (options.defaults) {
-                object.project_id = "";
                 object.retry_count = 0;
                 object.first_attempt_at = null;
                 object.dead_letter_reason = "";
+                object.project_id = "";
             }
-            if (message.project_id != null && message.hasOwnProperty("project_id"))
-                object.project_id = message.project_id;
             if (message.initialize_task != null && message.hasOwnProperty("initialize_task")) {
                 object.initialize_task = $root.documentation.InitializeTask.toObject(message.initialize_task, options);
                 if (options.oneofs)
@@ -6244,6 +6164,12 @@ $root.documentation = (function() {
                 if (options.oneofs)
                     object.task = "update_task";
             }
+            if (message.retry_count != null && message.hasOwnProperty("retry_count"))
+                object.retry_count = message.retry_count;
+            if (message.first_attempt_at != null && message.hasOwnProperty("first_attempt_at"))
+                object.first_attempt_at = $root.google.protobuf.Timestamp.toObject(message.first_attempt_at, options);
+            if (message.dead_letter_reason != null && message.hasOwnProperty("dead_letter_reason"))
+                object.dead_letter_reason = message.dead_letter_reason;
             if (message.project_init_task != null && message.hasOwnProperty("project_init_task")) {
                 object.project_init_task = $root.documentation.ProjectInitTask.toObject(message.project_init_task, options);
                 if (options.oneofs)
@@ -6254,12 +6180,8 @@ $root.documentation = (function() {
                 if (options.oneofs)
                     object.task = "multi_agent_task";
             }
-            if (message.retry_count != null && message.hasOwnProperty("retry_count"))
-                object.retry_count = message.retry_count;
-            if (message.first_attempt_at != null && message.hasOwnProperty("first_attempt_at"))
-                object.first_attempt_at = $root.google.protobuf.Timestamp.toObject(message.first_attempt_at, options);
-            if (message.dead_letter_reason != null && message.hasOwnProperty("dead_letter_reason"))
-                object.dead_letter_reason = message.dead_letter_reason;
+            if (message.project_id != null && message.hasOwnProperty("project_id"))
+                object.project_id = message.project_id;
             return object;
         };
 
@@ -8165,6 +8087,7 @@ $root.documentation = (function() {
          * @property {string|null} [language] Node language
          * @property {string|null} [code_snippet] Node code_snippet
          * @property {documentation.ISemanticSummary|null} [semantic_summary] Node semantic_summary
+         * @property {string|null} [metadata] Node metadata
          */
 
         /**
@@ -8254,6 +8177,14 @@ $root.documentation = (function() {
          */
         Node.prototype.semantic_summary = null;
 
+        /**
+         * Node metadata.
+         * @member {string|null|undefined} metadata
+         * @memberof documentation.Node
+         * @instance
+         */
+        Node.prototype.metadata = null;
+
         // OneOf field names bound to virtual getters and setters
         var $oneOfFields;
 
@@ -8272,6 +8203,12 @@ $root.documentation = (function() {
         // Virtual OneOf for proto3 optional field
         Object.defineProperty(Node.prototype, "_semantic_summary", {
             get: $util.oneOfGetter($oneOfFields = ["semantic_summary"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        Object.defineProperty(Node.prototype, "_metadata", {
+            get: $util.oneOfGetter($oneOfFields = ["metadata"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -8317,6 +8254,8 @@ $root.documentation = (function() {
                 writer.uint32(/* id 8, wireType 2 =*/66).string(message.code_snippet);
             if (message.semantic_summary != null && Object.hasOwnProperty.call(message, "semantic_summary"))
                 $root.documentation.SemanticSummary.encode(message.semantic_summary, writer.uint32(/* id 9, wireType 2 =*/74).fork()).ldelim();
+            if (message.metadata != null && Object.hasOwnProperty.call(message, "metadata"))
+                writer.uint32(/* id 10, wireType 2 =*/82).string(message.metadata);
             return writer;
         };
 
@@ -8387,6 +8326,10 @@ $root.documentation = (function() {
                     }
                 case 9: {
                         message.semantic_summary = $root.documentation.SemanticSummary.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 10: {
+                        message.metadata = reader.string();
                         break;
                     }
                 default:
@@ -8472,6 +8415,11 @@ $root.documentation = (function() {
                         return "semantic_summary." + error;
                 }
             }
+            if (message.metadata != null && message.hasOwnProperty("metadata")) {
+                properties._metadata = 1;
+                if (!$util.isString(message.metadata))
+                    return "metadata: string expected";
+            }
             return null;
         };
 
@@ -8546,6 +8494,8 @@ $root.documentation = (function() {
                     throw TypeError(".documentation.Node.semantic_summary: object expected");
                 message.semantic_summary = $root.documentation.SemanticSummary.fromObject(object.semantic_summary);
             }
+            if (object.metadata != null)
+                message.metadata = String(object.metadata);
             return message;
         };
 
@@ -8597,6 +8547,11 @@ $root.documentation = (function() {
                 if (options.oneofs)
                     object._semantic_summary = "semantic_summary";
             }
+            if (message.metadata != null && message.hasOwnProperty("metadata")) {
+                object.metadata = message.metadata;
+                if (options.oneofs)
+                    object._metadata = "metadata";
+            }
             return object;
         };
 
@@ -8629,6 +8584,310 @@ $root.documentation = (function() {
         return Node;
     })();
 
+    documentation.CodeFile = (function() {
+
+        /**
+         * Properties of a CodeFile.
+         * @memberof documentation
+         * @interface ICodeFile
+         * @property {string|null} [path] CodeFile path
+         * @property {string|null} [content] CodeFile content
+         * @property {string|null} [language] CodeFile language
+         * @property {documentation.ChangeStatus|null} [state] CodeFile state
+         */
+
+        /**
+         * Constructs a new CodeFile.
+         * @memberof documentation
+         * @classdesc Represents a CodeFile.
+         * @implements ICodeFile
+         * @constructor
+         * @param {documentation.ICodeFile=} [properties] Properties to set
+         */
+        function CodeFile(properties) {
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * CodeFile path.
+         * @member {string} path
+         * @memberof documentation.CodeFile
+         * @instance
+         */
+        CodeFile.prototype.path = "";
+
+        /**
+         * CodeFile content.
+         * @member {string} content
+         * @memberof documentation.CodeFile
+         * @instance
+         */
+        CodeFile.prototype.content = "";
+
+        /**
+         * CodeFile language.
+         * @member {string} language
+         * @memberof documentation.CodeFile
+         * @instance
+         */
+        CodeFile.prototype.language = "";
+
+        /**
+         * CodeFile state.
+         * @member {documentation.ChangeStatus} state
+         * @memberof documentation.CodeFile
+         * @instance
+         */
+        CodeFile.prototype.state = 0;
+
+        /**
+         * Creates a new CodeFile instance using the specified properties.
+         * @function create
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {documentation.ICodeFile=} [properties] Properties to set
+         * @returns {documentation.CodeFile} CodeFile instance
+         */
+        CodeFile.create = function create(properties) {
+            return new CodeFile(properties);
+        };
+
+        /**
+         * Encodes the specified CodeFile message. Does not implicitly {@link documentation.CodeFile.verify|verify} messages.
+         * @function encode
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {documentation.ICodeFile} message CodeFile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        CodeFile.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.path != null && Object.hasOwnProperty.call(message, "path"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.path);
+            if (message.content != null && Object.hasOwnProperty.call(message, "content"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.content);
+            if (message.language != null && Object.hasOwnProperty.call(message, "language"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.language);
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.state);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified CodeFile message, length delimited. Does not implicitly {@link documentation.CodeFile.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {documentation.ICodeFile} message CodeFile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        CodeFile.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a CodeFile message from the specified reader or buffer.
+         * @function decode
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {documentation.CodeFile} CodeFile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        CodeFile.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.documentation.CodeFile();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.path = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.content = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.language = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a CodeFile message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {documentation.CodeFile} CodeFile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        CodeFile.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a CodeFile message.
+         * @function verify
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        CodeFile.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.path != null && message.hasOwnProperty("path"))
+                if (!$util.isString(message.path))
+                    return "path: string expected";
+            if (message.content != null && message.hasOwnProperty("content"))
+                if (!$util.isString(message.content))
+                    return "content: string expected";
+            if (message.language != null && message.hasOwnProperty("language"))
+                if (!$util.isString(message.language))
+                    return "language: string expected";
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    break;
+                }
+            return null;
+        };
+
+        /**
+         * Creates a CodeFile message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {documentation.CodeFile} CodeFile
+         */
+        CodeFile.fromObject = function fromObject(object) {
+            if (object instanceof $root.documentation.CodeFile)
+                return object;
+            var message = new $root.documentation.CodeFile();
+            if (object.path != null)
+                message.path = String(object.path);
+            if (object.content != null)
+                message.content = String(object.content);
+            if (object.language != null)
+                message.language = String(object.language);
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "ADDED":
+            case 0:
+                message.state = 0;
+                break;
+            case "MODIFIED":
+            case 1:
+                message.state = 1;
+                break;
+            case "DELETED":
+            case 2:
+                message.state = 2;
+                break;
+            case "RENAMED":
+            case 3:
+                message.state = 3;
+                break;
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a CodeFile message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {documentation.CodeFile} message CodeFile
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        CodeFile.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.defaults) {
+                object.path = "";
+                object.content = "";
+                object.language = "";
+                object.state = options.enums === String ? "ADDED" : 0;
+            }
+            if (message.path != null && message.hasOwnProperty("path"))
+                object.path = message.path;
+            if (message.content != null && message.hasOwnProperty("content"))
+                object.content = message.content;
+            if (message.language != null && message.hasOwnProperty("language"))
+                object.language = message.language;
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.documentation.ChangeStatus[message.state] === undefined ? message.state : $root.documentation.ChangeStatus[message.state] : message.state;
+            return object;
+        };
+
+        /**
+         * Converts this CodeFile to JSON.
+         * @function toJSON
+         * @memberof documentation.CodeFile
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        CodeFile.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for CodeFile
+         * @function getTypeUrl
+         * @memberof documentation.CodeFile
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        CodeFile.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/documentation.CodeFile";
+        };
+
+        return CodeFile;
+    })();
+
     documentation.MultiAgentTask = (function() {
 
         /**
@@ -8649,6 +8908,8 @@ $root.documentation = (function() {
          * @property {google.protobuf.ITimestamp|null} [completed_at] MultiAgentTask completed_at
          * @property {documentation.IRepository|null} [repository] MultiAgentTask repository
          * @property {Array.<documentation.IErrorDetail>|null} [errors] MultiAgentTask errors
+         * @property {string|null} [installation_id] MultiAgentTask installation_id
+         * @property {Array.<documentation.ICodeFile>|null} [files] MultiAgentTask files
          */
 
         /**
@@ -8666,6 +8927,7 @@ $root.documentation = (function() {
             this.commit_message = [];
             this.commit_sha = [];
             this.errors = [];
+            this.files = [];
             if (properties)
                 for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null)
@@ -8784,6 +9046,22 @@ $root.documentation = (function() {
          */
         MultiAgentTask.prototype.errors = $util.emptyArray;
 
+        /**
+         * MultiAgentTask installation_id.
+         * @member {string} installation_id
+         * @memberof documentation.MultiAgentTask
+         * @instance
+         */
+        MultiAgentTask.prototype.installation_id = "";
+
+        /**
+         * MultiAgentTask files.
+         * @member {Array.<documentation.ICodeFile>} files
+         * @memberof documentation.MultiAgentTask
+         * @instance
+         */
+        MultiAgentTask.prototype.files = $util.emptyArray;
+
         // OneOf field names bound to virtual getters and setters
         var $oneOfFields;
 
@@ -8851,6 +9129,11 @@ $root.documentation = (function() {
             if (message.errors != null && message.errors.length)
                 for (var i = 0; i < message.errors.length; ++i)
                     $root.documentation.ErrorDetail.encode(message.errors[i], writer.uint32(/* id 14, wireType 2 =*/114).fork()).ldelim();
+            if (message.installation_id != null && Object.hasOwnProperty.call(message, "installation_id"))
+                writer.uint32(/* id 15, wireType 2 =*/122).string(message.installation_id);
+            if (message.files != null && message.files.length)
+                for (var i = 0; i < message.files.length; ++i)
+                    $root.documentation.CodeFile.encode(message.files[i], writer.uint32(/* id 16, wireType 2 =*/130).fork()).ldelim();
             return writer;
         };
 
@@ -8955,6 +9238,16 @@ $root.documentation = (function() {
                         message.errors.push($root.documentation.ErrorDetail.decode(reader, reader.uint32()));
                         break;
                     }
+                case 15: {
+                        message.installation_id = reader.string();
+                        break;
+                    }
+                case 16: {
+                        if (!(message.files && message.files.length))
+                            message.files = [];
+                        message.files.push($root.documentation.CodeFile.decode(reader, reader.uint32()));
+                        break;
+                    }
                 default:
                     reader.skipType(tag & 7);
                     break;
@@ -9006,6 +9299,7 @@ $root.documentation = (function() {
                 case 2:
                 case 3:
                 case 4:
+                case 5:
                     break;
                 }
             if (message.added != null && message.hasOwnProperty("added")) {
@@ -9087,6 +9381,18 @@ $root.documentation = (function() {
                         return "errors." + error;
                 }
             }
+            if (message.installation_id != null && message.hasOwnProperty("installation_id"))
+                if (!$util.isString(message.installation_id))
+                    return "installation_id: string expected";
+            if (message.files != null && message.hasOwnProperty("files")) {
+                if (!Array.isArray(message.files))
+                    return "files: array expected";
+                for (var i = 0; i < message.files.length; ++i) {
+                    var error = $root.documentation.CodeFile.verify(message.files[i]);
+                    if (error)
+                        return "files." + error;
+                }
+            }
             return null;
         };
 
@@ -9132,6 +9438,10 @@ $root.documentation = (function() {
             case "VALIDATE":
             case 4:
                 message.task_type = 4;
+                break;
+            case "REPARSE":
+            case 5:
+                message.task_type = 5;
                 break;
             }
             if (object.added) {
@@ -9230,6 +9540,18 @@ $root.documentation = (function() {
                     message.errors[i] = $root.documentation.ErrorDetail.fromObject(object.errors[i]);
                 }
             }
+            if (object.installation_id != null)
+                message.installation_id = String(object.installation_id);
+            if (object.files) {
+                if (!Array.isArray(object.files))
+                    throw TypeError(".documentation.MultiAgentTask.files: array expected");
+                message.files = [];
+                for (var i = 0; i < object.files.length; ++i) {
+                    if (typeof object.files[i] !== "object")
+                        throw TypeError(".documentation.MultiAgentTask.files: object expected");
+                    message.files[i] = $root.documentation.CodeFile.fromObject(object.files[i]);
+                }
+            }
             return message;
         };
 
@@ -9253,6 +9575,7 @@ $root.documentation = (function() {
                 object.commit_message = [];
                 object.commit_sha = [];
                 object.errors = [];
+                object.files = [];
             }
             if (options.defaults) {
                 object.task_id = "";
@@ -9262,6 +9585,7 @@ $root.documentation = (function() {
                 object.started_at = null;
                 object.completed_at = null;
                 object.repository = null;
+                object.installation_id = "";
             }
             if (message.task_id != null && message.hasOwnProperty("task_id"))
                 object.task_id = message.task_id;
@@ -9311,6 +9635,13 @@ $root.documentation = (function() {
                 object.errors = [];
                 for (var j = 0; j < message.errors.length; ++j)
                     object.errors[j] = $root.documentation.ErrorDetail.toObject(message.errors[j], options);
+            }
+            if (message.installation_id != null && message.hasOwnProperty("installation_id"))
+                object.installation_id = message.installation_id;
+            if (message.files && message.files.length) {
+                object.files = [];
+                for (var j = 0; j < message.files.length; ++j)
+                    object.files[j] = $root.documentation.CodeFile.toObject(message.files[j], options);
             }
             return object;
         };
@@ -9372,8 +9703,6 @@ $root.documentation = (function() {
          * @interface ITaskResult
          * @property {string|null} [task_id] TaskResult task_id
          * @property {string|null} [correlation_id] TaskResult correlation_id
-         * @property {string|null} [project_id] TaskResult project_id
-         * @property {string|null} [repo_id] TaskResult repo_id
          * @property {documentation.TaskResult.TaskStatus|null} [status] TaskResult status
          * @property {Array.<documentation.IDocumentationFile>|null} [generated_files] TaskResult generated_files
          * @property {documentation.IGenerationStats|null} [stats] TaskResult stats
@@ -9387,6 +9716,8 @@ $root.documentation = (function() {
          * @property {documentation.IRepository|null} [repository] TaskResult repository
          * @property {string|null} [installation_id] TaskResult installation_id
          * @property {documentation.ITaskWrapper|null} [original_task] TaskResult original_task
+         * @property {string|null} [project_id] TaskResult project_id
+         * @property {string|null} [repo_id] TaskResult repo_id
          */
 
         /**
@@ -9422,22 +9753,6 @@ $root.documentation = (function() {
          * @instance
          */
         TaskResult.prototype.correlation_id = "";
-
-        /**
-         * TaskResult project_id.
-         * @member {string|null|undefined} project_id
-         * @memberof documentation.TaskResult
-         * @instance
-         */
-        TaskResult.prototype.project_id = null;
-
-        /**
-         * TaskResult repo_id.
-         * @member {string} repo_id
-         * @memberof documentation.TaskResult
-         * @instance
-         */
-        TaskResult.prototype.repo_id = "";
 
         /**
          * TaskResult status.
@@ -9543,18 +9858,34 @@ $root.documentation = (function() {
          */
         TaskResult.prototype.original_task = null;
 
+        /**
+         * TaskResult project_id.
+         * @member {string|null|undefined} project_id
+         * @memberof documentation.TaskResult
+         * @instance
+         */
+        TaskResult.prototype.project_id = null;
+
+        /**
+         * TaskResult repo_id.
+         * @member {string} repo_id
+         * @memberof documentation.TaskResult
+         * @instance
+         */
+        TaskResult.prototype.repo_id = "";
+
         // OneOf field names bound to virtual getters and setters
         var $oneOfFields;
 
         // Virtual OneOf for proto3 optional field
-        Object.defineProperty(TaskResult.prototype, "_project_id", {
-            get: $util.oneOfGetter($oneOfFields = ["project_id"]),
+        Object.defineProperty(TaskResult.prototype, "_original_task", {
+            get: $util.oneOfGetter($oneOfFields = ["original_task"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
         // Virtual OneOf for proto3 optional field
-        Object.defineProperty(TaskResult.prototype, "_original_task", {
-            get: $util.oneOfGetter($oneOfFields = ["original_task"]),
+        Object.defineProperty(TaskResult.prototype, "_project_id", {
+            get: $util.oneOfGetter($oneOfFields = ["project_id"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -9586,39 +9917,39 @@ $root.documentation = (function() {
                 writer.uint32(/* id 1, wireType 2 =*/10).string(message.task_id);
             if (message.correlation_id != null && Object.hasOwnProperty.call(message, "correlation_id"))
                 writer.uint32(/* id 2, wireType 2 =*/18).string(message.correlation_id);
-            if (message.project_id != null && Object.hasOwnProperty.call(message, "project_id"))
-                writer.uint32(/* id 3, wireType 2 =*/26).string(message.project_id);
-            if (message.repo_id != null && Object.hasOwnProperty.call(message, "repo_id"))
-                writer.uint32(/* id 4, wireType 2 =*/34).string(message.repo_id);
             if (message.status != null && Object.hasOwnProperty.call(message, "status"))
-                writer.uint32(/* id 5, wireType 0 =*/40).int32(message.status);
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.status);
             if (message.generated_files != null && message.generated_files.length)
                 for (var i = 0; i < message.generated_files.length; ++i)
-                    $root.documentation.DocumentationFile.encode(message.generated_files[i], writer.uint32(/* id 6, wireType 2 =*/50).fork()).ldelim();
+                    $root.documentation.DocumentationFile.encode(message.generated_files[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
             if (message.stats != null && Object.hasOwnProperty.call(message, "stats"))
-                $root.documentation.GenerationStats.encode(message.stats, writer.uint32(/* id 7, wireType 2 =*/58).fork()).ldelim();
+                $root.documentation.GenerationStats.encode(message.stats, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
             if (message.commit_message != null && Object.hasOwnProperty.call(message, "commit_message"))
-                writer.uint32(/* id 8, wireType 2 =*/66).string(message.commit_message);
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.commit_message);
             if (message.commit_sha != null && Object.hasOwnProperty.call(message, "commit_sha"))
-                writer.uint32(/* id 9, wireType 2 =*/74).string(message.commit_sha);
+                writer.uint32(/* id 7, wireType 2 =*/58).string(message.commit_sha);
             if (message.pull_request_url != null && Object.hasOwnProperty.call(message, "pull_request_url"))
-                writer.uint32(/* id 10, wireType 2 =*/82).string(message.pull_request_url);
+                writer.uint32(/* id 8, wireType 2 =*/66).string(message.pull_request_url);
             if (message.errors != null && message.errors.length)
                 for (var i = 0; i < message.errors.length; ++i)
-                    $root.documentation.ErrorDetail.encode(message.errors[i], writer.uint32(/* id 11, wireType 2 =*/90).fork()).ldelim();
+                    $root.documentation.ErrorDetail.encode(message.errors[i], writer.uint32(/* id 9, wireType 2 =*/74).fork()).ldelim();
             if (message.warnings != null && message.warnings.length)
                 for (var i = 0; i < message.warnings.length; ++i)
-                    writer.uint32(/* id 12, wireType 2 =*/98).string(message.warnings[i]);
+                    writer.uint32(/* id 10, wireType 2 =*/82).string(message.warnings[i]);
             if (message.started_at != null && Object.hasOwnProperty.call(message, "started_at"))
-                $root.google.protobuf.Timestamp.encode(message.started_at, writer.uint32(/* id 13, wireType 2 =*/106).fork()).ldelim();
+                $root.google.protobuf.Timestamp.encode(message.started_at, writer.uint32(/* id 11, wireType 2 =*/90).fork()).ldelim();
             if (message.completed_at != null && Object.hasOwnProperty.call(message, "completed_at"))
-                $root.google.protobuf.Timestamp.encode(message.completed_at, writer.uint32(/* id 14, wireType 2 =*/114).fork()).ldelim();
+                $root.google.protobuf.Timestamp.encode(message.completed_at, writer.uint32(/* id 12, wireType 2 =*/98).fork()).ldelim();
             if (message.repository != null && Object.hasOwnProperty.call(message, "repository"))
-                $root.documentation.Repository.encode(message.repository, writer.uint32(/* id 15, wireType 2 =*/122).fork()).ldelim();
+                $root.documentation.Repository.encode(message.repository, writer.uint32(/* id 13, wireType 2 =*/106).fork()).ldelim();
             if (message.installation_id != null && Object.hasOwnProperty.call(message, "installation_id"))
-                writer.uint32(/* id 16, wireType 2 =*/130).string(message.installation_id);
+                writer.uint32(/* id 14, wireType 2 =*/114).string(message.installation_id);
             if (message.original_task != null && Object.hasOwnProperty.call(message, "original_task"))
-                $root.documentation.TaskWrapper.encode(message.original_task, writer.uint32(/* id 17, wireType 2 =*/138).fork()).ldelim();
+                $root.documentation.TaskWrapper.encode(message.original_task, writer.uint32(/* id 15, wireType 2 =*/122).fork()).ldelim();
+            if (message.project_id != null && Object.hasOwnProperty.call(message, "project_id"))
+                writer.uint32(/* id 16, wireType 2 =*/130).string(message.project_id);
+            if (message.repo_id != null && Object.hasOwnProperty.call(message, "repo_id"))
+                writer.uint32(/* id 17, wireType 2 =*/138).string(message.repo_id);
             return writer;
         };
 
@@ -9664,69 +9995,69 @@ $root.documentation = (function() {
                         break;
                     }
                 case 3: {
-                        message.project_id = reader.string();
-                        break;
-                    }
-                case 4: {
-                        message.repo_id = reader.string();
-                        break;
-                    }
-                case 5: {
                         message.status = reader.int32();
                         break;
                     }
-                case 6: {
+                case 4: {
                         if (!(message.generated_files && message.generated_files.length))
                             message.generated_files = [];
                         message.generated_files.push($root.documentation.DocumentationFile.decode(reader, reader.uint32()));
                         break;
                     }
-                case 7: {
+                case 5: {
                         message.stats = $root.documentation.GenerationStats.decode(reader, reader.uint32());
                         break;
                     }
-                case 8: {
+                case 6: {
                         message.commit_message = reader.string();
                         break;
                     }
-                case 9: {
+                case 7: {
                         message.commit_sha = reader.string();
                         break;
                     }
-                case 10: {
+                case 8: {
                         message.pull_request_url = reader.string();
                         break;
                     }
-                case 11: {
+                case 9: {
                         if (!(message.errors && message.errors.length))
                             message.errors = [];
                         message.errors.push($root.documentation.ErrorDetail.decode(reader, reader.uint32()));
                         break;
                     }
-                case 12: {
+                case 10: {
                         if (!(message.warnings && message.warnings.length))
                             message.warnings = [];
                         message.warnings.push(reader.string());
                         break;
                     }
-                case 13: {
+                case 11: {
                         message.started_at = $root.google.protobuf.Timestamp.decode(reader, reader.uint32());
                         break;
                     }
-                case 14: {
+                case 12: {
                         message.completed_at = $root.google.protobuf.Timestamp.decode(reader, reader.uint32());
                         break;
                     }
-                case 15: {
+                case 13: {
                         message.repository = $root.documentation.Repository.decode(reader, reader.uint32());
                         break;
                     }
-                case 16: {
+                case 14: {
                         message.installation_id = reader.string();
                         break;
                     }
-                case 17: {
+                case 15: {
                         message.original_task = $root.documentation.TaskWrapper.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 16: {
+                        message.project_id = reader.string();
+                        break;
+                    }
+                case 17: {
+                        message.repo_id = reader.string();
                         break;
                     }
                 default:
@@ -9771,14 +10102,6 @@ $root.documentation = (function() {
             if (message.correlation_id != null && message.hasOwnProperty("correlation_id"))
                 if (!$util.isString(message.correlation_id))
                     return "correlation_id: string expected";
-            if (message.project_id != null && message.hasOwnProperty("project_id")) {
-                properties._project_id = 1;
-                if (!$util.isString(message.project_id))
-                    return "project_id: string expected";
-            }
-            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
-                if (!$util.isString(message.repo_id))
-                    return "repo_id: string expected";
             if (message.status != null && message.hasOwnProperty("status"))
                 switch (message.status) {
                 default:
@@ -9855,6 +10178,14 @@ $root.documentation = (function() {
                         return "original_task." + error;
                 }
             }
+            if (message.project_id != null && message.hasOwnProperty("project_id")) {
+                properties._project_id = 1;
+                if (!$util.isString(message.project_id))
+                    return "project_id: string expected";
+            }
+            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
+                if (!$util.isString(message.repo_id))
+                    return "repo_id: string expected";
             return null;
         };
 
@@ -9874,10 +10205,6 @@ $root.documentation = (function() {
                 message.task_id = String(object.task_id);
             if (object.correlation_id != null)
                 message.correlation_id = String(object.correlation_id);
-            if (object.project_id != null)
-                message.project_id = String(object.project_id);
-            if (object.repo_id != null)
-                message.repo_id = String(object.repo_id);
             switch (object.status) {
             default:
                 if (typeof object.status === "number") {
@@ -9966,6 +10293,10 @@ $root.documentation = (function() {
                     throw TypeError(".documentation.TaskResult.original_task: object expected");
                 message.original_task = $root.documentation.TaskWrapper.fromObject(object.original_task);
             }
+            if (object.project_id != null)
+                message.project_id = String(object.project_id);
+            if (object.repo_id != null)
+                message.repo_id = String(object.repo_id);
             return message;
         };
 
@@ -9990,7 +10321,6 @@ $root.documentation = (function() {
             if (options.defaults) {
                 object.task_id = "";
                 object.correlation_id = "";
-                object.repo_id = "";
                 object.status = options.enums === String ? "SUCCESS" : 0;
                 object.stats = null;
                 object.commit_message = "";
@@ -10000,18 +10330,12 @@ $root.documentation = (function() {
                 object.completed_at = null;
                 object.repository = null;
                 object.installation_id = "";
+                object.repo_id = "";
             }
             if (message.task_id != null && message.hasOwnProperty("task_id"))
                 object.task_id = message.task_id;
             if (message.correlation_id != null && message.hasOwnProperty("correlation_id"))
                 object.correlation_id = message.correlation_id;
-            if (message.project_id != null && message.hasOwnProperty("project_id")) {
-                object.project_id = message.project_id;
-                if (options.oneofs)
-                    object._project_id = "project_id";
-            }
-            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
-                object.repo_id = message.repo_id;
             if (message.status != null && message.hasOwnProperty("status"))
                 object.status = options.enums === String ? $root.documentation.TaskResult.TaskStatus[message.status] === undefined ? message.status : $root.documentation.TaskResult.TaskStatus[message.status] : message.status;
             if (message.generated_files && message.generated_files.length) {
@@ -10050,6 +10374,13 @@ $root.documentation = (function() {
                 if (options.oneofs)
                     object._original_task = "original_task";
             }
+            if (message.project_id != null && message.hasOwnProperty("project_id")) {
+                object.project_id = message.project_id;
+                if (options.oneofs)
+                    object._project_id = "project_id";
+            }
+            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
+                object.repo_id = message.repo_id;
             return object;
         };
 
@@ -10112,6 +10443,7 @@ $root.documentation = (function() {
          * @property {string|null} [delivery_id] PlatformSyncRequest delivery_id
          * @property {string|null} [user_id] PlatformSyncRequest user_id
          * @property {Array.<documentation.IInitRepository>|null} [repositories] PlatformSyncRequest repositories
+         * @property {Array.<string>|null} [removed_repository_ids] PlatformSyncRequest removed_repository_ids
          */
 
         /**
@@ -10124,6 +10456,7 @@ $root.documentation = (function() {
          */
         function PlatformSyncRequest(properties) {
             this.repositories = [];
+            this.removed_repository_ids = [];
             if (properties)
                 for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null)
@@ -10163,6 +10496,14 @@ $root.documentation = (function() {
         PlatformSyncRequest.prototype.repositories = $util.emptyArray;
 
         /**
+         * PlatformSyncRequest removed_repository_ids.
+         * @member {Array.<string>} removed_repository_ids
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         */
+        PlatformSyncRequest.prototype.removed_repository_ids = $util.emptyArray;
+
+        /**
          * Creates a new PlatformSyncRequest instance using the specified properties.
          * @function create
          * @memberof documentation.PlatformSyncRequest
@@ -10195,6 +10536,9 @@ $root.documentation = (function() {
             if (message.repositories != null && message.repositories.length)
                 for (var i = 0; i < message.repositories.length; ++i)
                     $root.documentation.InitRepository.encode(message.repositories[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.removed_repository_ids != null && message.removed_repository_ids.length)
+                for (var i = 0; i < message.removed_repository_ids.length; ++i)
+                    writer.uint32(/* id 5, wireType 2 =*/42).string(message.removed_repository_ids[i]);
             return writer;
         };
 
@@ -10247,6 +10591,12 @@ $root.documentation = (function() {
                         if (!(message.repositories && message.repositories.length))
                             message.repositories = [];
                         message.repositories.push($root.documentation.InitRepository.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 5: {
+                        if (!(message.removed_repository_ids && message.removed_repository_ids.length))
+                            message.removed_repository_ids = [];
+                        message.removed_repository_ids.push(reader.string());
                         break;
                     }
                 default:
@@ -10302,6 +10652,13 @@ $root.documentation = (function() {
                         return "repositories." + error;
                 }
             }
+            if (message.removed_repository_ids != null && message.hasOwnProperty("removed_repository_ids")) {
+                if (!Array.isArray(message.removed_repository_ids))
+                    return "removed_repository_ids: array expected";
+                for (var i = 0; i < message.removed_repository_ids.length; ++i)
+                    if (!$util.isString(message.removed_repository_ids[i]))
+                        return "removed_repository_ids: string[] expected";
+            }
             return null;
         };
 
@@ -10333,6 +10690,13 @@ $root.documentation = (function() {
                     message.repositories[i] = $root.documentation.InitRepository.fromObject(object.repositories[i]);
                 }
             }
+            if (object.removed_repository_ids) {
+                if (!Array.isArray(object.removed_repository_ids))
+                    throw TypeError(".documentation.PlatformSyncRequest.removed_repository_ids: array expected");
+                message.removed_repository_ids = [];
+                for (var i = 0; i < object.removed_repository_ids.length; ++i)
+                    message.removed_repository_ids[i] = String(object.removed_repository_ids[i]);
+            }
             return message;
         };
 
@@ -10349,8 +10713,10 @@ $root.documentation = (function() {
             if (!options)
                 options = {};
             var object = {};
-            if (options.arrays || options.defaults)
+            if (options.arrays || options.defaults) {
                 object.repositories = [];
+                object.removed_repository_ids = [];
+            }
             if (options.defaults) {
                 object.installation_id = "";
                 object.delivery_id = "";
@@ -10366,6 +10732,11 @@ $root.documentation = (function() {
                 object.repositories = [];
                 for (var j = 0; j < message.repositories.length; ++j)
                     object.repositories[j] = $root.documentation.InitRepository.toObject(message.repositories[j], options);
+            }
+            if (message.removed_repository_ids && message.removed_repository_ids.length) {
+                object.removed_repository_ids = [];
+                for (var j = 0; j < message.removed_repository_ids.length; ++j)
+                    object.removed_repository_ids[j] = message.removed_repository_ids[j];
             }
             return object;
         };

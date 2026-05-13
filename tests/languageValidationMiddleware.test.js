@@ -3,23 +3,20 @@ const {
 } = require("../app/middleware/languageValidationMiddleware");
 
 describe("validatePlatformSyncRepositories", () => {
-	test("rejects when language_validated is false", () => {
+	test("rejects when language_percentages is missing", () => {
 		const res = validatePlatformSyncRepositories([
 			{
 				full_name: "o/r",
-				language_validated: false,
-				validated_languages: ["python"],
 			},
 		]);
 		expect(res.ok).toBe(false);
 	});
 
-	test("rejects when validated_languages empty", () => {
+	test("rejects when language_percentages is empty", () => {
 		const res = validatePlatformSyncRepositories([
 			{
 				full_name: "o/r",
-				language_validated: true,
-				validated_languages: [],
+				language_percentages: {},
 			},
 		]);
 		expect(res.ok).toBe(false);
@@ -30,8 +27,9 @@ describe("validatePlatformSyncRepositories", () => {
 			{
 				repository_id: "1",
 				full_name: "o/r",
-				language_validated: true,
-				validated_languages: ["Python"],
+				language_percentages: {
+					"Python": 100
+				},
 			},
 		]);
 		expect(res).toEqual({ ok: true });

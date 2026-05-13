@@ -50,6 +50,7 @@ const toInitRepository = (repository = {}) => ({
 	default_branch: normalizeRequiredString(
 		repository.default_branch ?? repository.defaultBranch ?? "main"
 	),
+	language_percentages: repository.language_percentages ?? repository.languagePercentages,
 });
 
 const buildProjectInitTaskWrapper = ({ eventType, payload, options = {} }) => {

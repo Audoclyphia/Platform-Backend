@@ -54,14 +54,21 @@ message Commit {
   repeated string parents = 7;
 }
 
+enum ChangeStatus {
+  ADDED = 0;
+  MODIFIED = 1;
+  DELETED = 2;
+  RENAMED = 3;
+}
+
 message FileChange {
-  string filename = 1;
   enum ChangeStatus {
     ADDED = 0;
     MODIFIED = 1;
     DELETED = 2;
     RENAMED = 3;
   }
+  string filename = 1;
   ChangeStatus status = 2;
   optional string previous_filename = 3;
   int32 additions = 4;
@@ -154,6 +161,7 @@ enum TaskType {
   UPDATE = 2;
   REGENERATE = 3;
   VALIDATE = 4;
+  REPARSE = 5;
 }
 
 message TaskMetadata {
@@ -207,10 +215,7 @@ message InitRepository{
   string github_repo_id = 3;
   string full_name = 4;
   string default_branch = 5;
-  bool language_validated = 6;
-  repeated string validated_languages = 7;
-  repeated string unsupported_languages = 8;
-  map<string, double> language_percentages = 9;
+  map<string, double> language_percentages = 6;
 }
 
 message ProjectInitTask {
@@ -226,18 +231,18 @@ message ProjectInitTask {
 // ============================================================
 
 message TaskWrapper {
-  string project_id = 1;
   oneof task {
-    InitializeTask initialize_task = 2;
-    UpdateTask update_task = 3;
-    ProjectInitTask project_init_task = 4;
-    MultiAgentTask multi_agent_task = 5;
+    InitializeTask initialize_task = 1;
+    UpdateTask update_task = 2;
+    ProjectInitTask project_init_task = 6;
+    MultiAgentTask multi_agent_task = 7;
   }
 
   // Retry bookkeeping
-  int32 retry_count = 6;
-  google.protobuf.Timestamp first_attempt_at = 7;
-  string dead_letter_reason = 8;
+  int32 retry_count = 3;
+  google.protobuf.Timestamp first_attempt_at = 4;
+  string dead_letter_reason = 5;
+  string project_id = 8;
 }
 
 
@@ -311,6 +316,14 @@ message Node {
   optional string language = 7;
   optional string code_snippet = 8;
   optional SemanticSummary semantic_summary = 9;
+  optional string metadata = 10;
+}
+
+message CodeFile {
+  string path = 1;
+  string content = 2;
+  string language = 3;
+  ChangeStatus state = 4;
 }
 
 message MultiAgentTask {
@@ -322,7 +335,6 @@ message MultiAgentTask {
   repeated string added = 4;
   repeated Node modified = 5;
   repeated Node deleted = 6;
-
 
   enum TaskStatus {
     SUCCESS = 0;
@@ -346,14 +358,15 @@ message MultiAgentTask {
   Repository repository = 13;
 
   repeated ErrorDetail errors = 14;
+  string installation_id = 15;
+  
+  // Full Code Files
+  repeated CodeFile files = 16;
 }
 
 message TaskResult {
   string task_id = 1;
   string correlation_id = 2;
-  optional string project_id = 3;
-  string repo_id = 4;
-
 
   enum TaskStatus {
     SUCCESS = 0;
@@ -362,29 +375,31 @@ message TaskResult {
     CANCELLED = 3;
     TIMEOUT = 4;
   }
-  TaskStatus status = 5;
+  TaskStatus status = 3;
 
   // Success Data
-  repeated DocumentationFile generated_files = 6;
-  GenerationStats stats = 7;
-  string commit_message = 8;
-  string commit_sha = 9;
-  string pull_request_url = 10;
+  repeated DocumentationFile generated_files = 4;
+  GenerationStats stats = 5;
+  string commit_message = 6;
+  string commit_sha = 7;
+  string pull_request_url = 8;
 
   // Error Data
-  repeated ErrorDetail errors = 11;
-  repeated string warnings = 12;
+  repeated ErrorDetail errors = 9;
+  repeated string warnings = 10;
 
   // Timing
-  google.protobuf.Timestamp started_at = 13;
-  google.protobuf.Timestamp completed_at = 14;
+  google.protobuf.Timestamp started_at = 11;
+  google.protobuf.Timestamp completed_at = 12;
 
   // Repository Context
-  Repository repository = 15;
-  string installation_id = 16;
+  Repository repository = 13;
+  string installation_id = 14;
 
   // For retry support - store the original task
-  optional TaskWrapper original_task = 17;
+  optional TaskWrapper original_task = 15;
+  optional string project_id = 16;
+  string repo_id = 17;
 }
 
 
@@ -397,6 +412,7 @@ message PlatformSyncRequest {
   string delivery_id = 2;
   string user_id = 3;
   repeated InitRepository repositories = 4;
+  repeated string removed_repository_ids = 5;
 }
 
 message InitializeRequest {
@@ -478,7 +494,6 @@ message InstallationEvent {
   Installation installation = 3;
   User sender = 4;
 }
-
 
 // ============================================================
 //  Outbound Commit Messages  (Orchestrator -> RabbitMQ -> GitHub Integration Service)
