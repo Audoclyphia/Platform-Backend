@@ -1,18 +1,23 @@
 require("dotenv").config();
 
+const http = require("http");
 const app = require("./server");
 const { PORT } = require("./config/constants");
 const { validateRequiredEnv } = require("./config/oauth");
 const { connectDatabase } = require("./config/database");
 const logger = require("./utils/logger");
 const { startPlatformSyncConsumer } = require("./consumers/platformSyncConsumer");
+const webSocketService = require("./service/webSocketService");
 
 const start = async () => {
   try {
     validateRequiredEnv();
     await connectDatabase();
 
-    app.listen(PORT, () => {
+    const server = http.createServer(app);
+    webSocketService.initialize(server);
+
+    server.listen(PORT, () => {
       logger.info(`Platform backend running on port ${PORT}`);
     });
 

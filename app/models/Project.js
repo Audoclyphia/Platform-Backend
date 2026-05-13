@@ -57,10 +57,43 @@ const findProjectAccess = async ({ projectId, userId }, queryFn = query) => {
 
 const listProjectsForUser = async (userId) => {
 	const result = await query(
-		`SELECT DISTINCT ${PREFIXED_PROJECT_COLUMNS}
+		`SELECT
+			p.id,
+			p.owner_id,
+			p.name,
+			p.description,
+			p.is_public,
+			p.public_url_slug,
+			p.created_at,
+			p.updated_at,
+			COALESCE(rs.repo_count, 0)::int           AS repo_count,
+			COALESCE(rs.indexed_count, 0)::int        AS indexed_count,
+			COALESCE(rs.pending_count, 0)::int        AS pending_count,
+			COALESCE(rs.indexing_count, 0)::int       AS indexing_count,
+			COALESCE(rs.error_count, 0)::int          AS error_count,
+			COALESCE(rs.suspended_count, 0)::int      AS suspended_count
 		 FROM projects p
-		 LEFT JOIN project_members pm ON pm.project_id = p.id
+		 LEFT JOIN project_members pm
+		   ON pm.project_id = p.id
+		 LEFT JOIN (
+		   SELECT
+		     r.project_id,
+		     COUNT(*)                                                          AS repo_count,
+		     COUNT(*) FILTER (WHERE r.status = 'indexed')                     AS indexed_count,
+		     COUNT(*) FILTER (WHERE r.status = 'pending')                     AS pending_count,
+		     COUNT(*) FILTER (WHERE r.status = 'indexing')                    AS indexing_count,
+		     COUNT(*) FILTER (WHERE r.status = 'error')                       AS error_count,
+		     COUNT(*) FILTER (WHERE r.status = 'suspended')                   AS suspended_count
+		   FROM repositories r
+		   WHERE r.project_id IS NOT NULL
+		   GROUP BY r.project_id
+		 ) rs ON rs.project_id = p.id
 		 WHERE p.owner_id = $1 OR pm.user_id = $1
+		 GROUP BY
+		   p.id, p.owner_id, p.name, p.description,
+		   p.is_public, p.public_url_slug, p.created_at, p.updated_at,
+		   rs.repo_count, rs.indexed_count, rs.pending_count,
+		   rs.indexing_count, rs.error_count, rs.suspended_count
 		 ORDER BY p.updated_at DESC`,
 		[userId]
 	);
