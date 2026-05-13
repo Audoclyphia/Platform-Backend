@@ -9,8 +9,8 @@ fi
 HOSTNAME=$(echo "$DATABASE_URL" | sed -n 's/.*@\([^:/]*\).*/\1/p')
 
 if [ -n "$HOSTNAME" ]; then
-  # Resolve to IPv4 only
-  IPV4=$(nslookup "$HOSTNAME" 8.8.8.8 2>/dev/null | grep "Address:" | grep -v ":" | tail -1 | awk '{print $2}')
+  # Resolve to IPv4 only using the environment's default DNS resolver
+  IPV4=$(nslookup "$HOSTNAME" 2>/dev/null | grep "Address:" | grep -v ":" | tail -1 | awk '{print $2}')
   
   if [ -n "$IPV4" ] && [ "$IPV4" != "$HOSTNAME" ]; then
     # Replace hostname with IPv4 in connection strings
