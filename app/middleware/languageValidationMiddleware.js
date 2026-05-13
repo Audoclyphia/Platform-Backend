@@ -15,7 +15,7 @@ function validatePlatformSyncRepositories(repositories) {
 		if (!repo.language_validated) {
 			return {
 				ok: false,
-				reason: `repository ${label} missing language_validated`,
+				reason: `repository ${label} language_validated must be true`,
 			};
 		}
 		if (!Array.isArray(repo.validated_languages) || repo.validated_languages.length === 0) {
