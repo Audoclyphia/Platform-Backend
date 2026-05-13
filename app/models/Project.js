@@ -75,6 +75,7 @@ const listProjectsForUser = async (userId) => {
 		 FROM projects p
 		 LEFT JOIN project_members pm
 		   ON pm.project_id = p.id
+		  AND pm.user_id = $1
 		 LEFT JOIN (
 		   SELECT
 		     r.project_id,
@@ -88,7 +89,7 @@ const listProjectsForUser = async (userId) => {
 		   WHERE r.project_id IS NOT NULL
 		   GROUP BY r.project_id
 		 ) rs ON rs.project_id = p.id
-		 WHERE p.owner_id = $1 OR pm.user_id = $1
+		 WHERE p.owner_id = $1 OR pm.user_id IS NOT NULL
 		 GROUP BY
 		   p.id, p.owner_id, p.name, p.description,
 		   p.is_public, p.public_url_slug, p.created_at, p.updated_at,

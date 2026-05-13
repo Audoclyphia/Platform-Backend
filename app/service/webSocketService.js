@@ -9,6 +9,19 @@ let wss = null;
 /** @type {Map<string, Set<import('ws')>>} */
 const installationSubscribers = new Map();
 
+function safeSend(ws, payload) {
+	if (ws.readyState !== WebSocket.OPEN) {
+		return false;
+	}
+	try {
+		ws.send(typeof payload === "string" ? payload : JSON.stringify(payload));
+		return true;
+	} catch (err) {
+		logger.warn({ err }, "WebSocket send failed");
+		return false;
+	}
+}
+
 /**
  * @param {import('http').Server} server
  */
@@ -33,12 +46,10 @@ function initialize(server) {
 					msg.installationId != null ? String(msg.installationId) : null;
 
 				if (!token || !installationId) {
-					ws.send(
-						JSON.stringify({
-							event: "error",
-							data: { message: "token and installationId required" },
-						})
-					);
+					safeSend(ws, {
+						event: "error",
+						data: { message: "token and installationId required" },
+					});
 					return;
 				}
 
@@ -46,24 +57,20 @@ function initialize(server) {
 				try {
 					payload = verifyAccessToken(token);
 				} catch {
-					ws.send(
-						JSON.stringify({
-							event: "error",
-							data: { message: "Invalid or expired token" },
-						})
-					);
+					safeSend(ws, {
+						event: "error",
+						data: { message: "Invalid or expired token" },
+					});
 					return;
 				}
 
 				const userId = payload.sub;
 				const parsedInstallationId = Number.parseInt(installationId, 10);
 				if (!Number.isFinite(parsedInstallationId)) {
-					ws.send(
-						JSON.stringify({
-							event: "error",
-							data: { message: "Invalid installationId" },
-						})
-					);
+					safeSend(ws, {
+						event: "error",
+						data: { message: "Invalid installationId" },
+					});
 					return;
 				}
 
@@ -73,12 +80,10 @@ function initialize(server) {
 				});
 
 				if (!installation) {
-					ws.send(
-						JSON.stringify({
-							event: "error",
-							data: { message: "Forbidden" },
-						})
-					);
+					safeSend(ws, {
+						event: "error",
+						data: { message: "Forbidden" },
+					});
 					return;
 				}
 
@@ -90,20 +95,16 @@ function initialize(server) {
 					installationSubscribers.set(installationId, new Set());
 				}
 				installationSubscribers.get(installationId).add(ws);
-				ws.send(
-					JSON.stringify({
-						event: "subscribed",
-						data: { installationId },
-					})
-				);
+				safeSend(ws, {
+					event: "subscribed",
+					data: { installationId },
+				});
 			} catch (err) {
 				logger.warn({ err }, "WebSocket subscribe failed");
-				ws.send(
-					JSON.stringify({
-						event: "error",
-						data: { message: "Invalid message" },
-					})
-				);
+				safeSend(ws, {
+					event: "error",
+					data: { message: "Invalid message" },
+				});
 			}
 		});
 
@@ -155,9 +156,7 @@ function broadcastToInstallation(installationId, event, data) {
 	}
 	const payload = JSON.stringify({ event, data });
 	for (const ws of set) {
-		if (ws.readyState === WebSocket.OPEN) {
-			ws.send(payload);
-		}
+		safeSend(ws, payload);
 	}
 }
 
