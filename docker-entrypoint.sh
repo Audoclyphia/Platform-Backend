@@ -6,7 +6,7 @@ if [ -z "$DATABASE_URL" ]; then
 fi
 
 # Extract hostname from DATABASE_URL
-HOSTNAME=$(echo "$DATABASE_URL" | sed -n 's/.*@\([^:]*\).*/\1/p')
+HOSTNAME=$(echo "$DATABASE_URL" | sed -n 's/.*@\([^:/]*\).*/\1/p')
 
 if [ -n "$HOSTNAME" ]; then
   # Resolve to IPv4 only
