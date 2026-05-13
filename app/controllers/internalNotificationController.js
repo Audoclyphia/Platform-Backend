@@ -10,11 +10,11 @@ async function postLanguageValidationNotification(req, res) {
 		});
 	}
 
-	const installationId = body.installationId;
+	const installationId = body.installationId || body.installation_id;
 	if (!installationId) {
 		return res.status(400).json({
 			success: false,
-			message: "installationId required",
+			message: "installationId or installation_id required",
 		});
 	}
 
