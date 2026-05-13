@@ -2,6 +2,9 @@ const logger = require("../utils/logger");
 const { syncRepositoriesForIntegration } = require("../service/repositoryService");
 const mqService = require("../service/mqService");
 const { MQ_PLATFORM_SYNC_QUEUE } = require("../config/constants");
+const {
+	validatePlatformSyncRepositories,
+} = require("../middleware/languageValidationMiddleware");
 
 /**
  * Handle incoming PlatformSyncRequest messages from GitHub Integration Service
@@ -45,6 +48,13 @@ async function handlePlatformSync(payload, context) {
 
 		if (!Array.isArray(repositories) || repositories.length === 0) {
 			const validationError = new Error("repositories array must be non-empty");
+			validationError.statusCode = 400;
+			throw validationError;
+		}
+
+		const langCheck = validatePlatformSyncRepositories(repositories);
+		if (!langCheck.ok) {
+			const validationError = new Error(langCheck.reason);
 			validationError.statusCode = 400;
 			throw validationError;
 		}

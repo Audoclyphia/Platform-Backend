@@ -207,6 +207,10 @@ message InitRepository{
   string github_repo_id = 3;
   string full_name = 4;
   string default_branch = 5;
+  bool language_validated = 6;
+  repeated string validated_languages = 7;
+  repeated string unsupported_languages = 8;
+  map<string, double> language_percentages = 9;
 }
 
 message ProjectInitTask {
