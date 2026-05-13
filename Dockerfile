@@ -17,6 +17,7 @@ ENV NODE_OPTIONS=--dns-result-order=ipv4first
 
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node . .
+RUN chmod +x ./docker-entrypoint.sh
 
 USER node
 
@@ -25,4 +26,4 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["node", "app/index.js"]
+ENTRYPOINT ["./docker-entrypoint.sh"]
