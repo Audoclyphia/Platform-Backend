@@ -313,15 +313,6 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 		return updateRepository({
 			repositoryId: normalized.repositoryId,
 			projectId,
-			fullName: normalized.fullName ?? existingRepository.full_name,
-			defaultBranch: normalized.defaultBranch ?? existingRepository.default_branch,
-			isPrivate:
-				normalized.isPrivate !== undefined
-					? normalized.isPrivate
-					: existingRepository.is_private,
-			isSupported,
-			status: requestedStatus,
-			queryFn,
 		});
 	}
 

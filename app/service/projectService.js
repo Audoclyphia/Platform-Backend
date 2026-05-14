@@ -16,6 +16,7 @@ const {
 	removeProjectMember,
 } = require("../models/ProjectMember");
 const { findUserByEmail } = require("../models/User");
+const { findUnassignedRepositoriesByGithubRepoIdsForUser } = require("../models/Repository");
 const {
 	normalizeRepositoryInput,
 	addRepositoryToProject,
@@ -39,7 +40,7 @@ const normalizeProjectInput = (payload = {}) => ({
 	description: payload.description,
 	isPublic: payload.isPublic ?? payload.is_public,
 	publicUrlSlug: payload.publicUrlSlug ?? payload.public_url_slug,
-	repositories: Array.isArray(payload.repositories) ? payload.repositories : [],
+	repositoryIds: Array.isArray(payload.repositoryIds) ? payload.repositoryIds : [],
 });
 
 const ensureProjectAccess = async ({ projectId, userId }) => {
@@ -105,7 +106,22 @@ const dispatchRepositoryAddedEvent = async ({ project, repository }) => {
 };
 
 const createProject = async ({ userId, payload }) => {
+	console.log(`payload ${payload}`)
 	const normalized = normalizeProjectInput(payload);
+
+	console.log(`normalize ${normalized.name}`)
+
+	let validRepositories = [];
+	if (normalized.repositoryIds && normalized.repositoryIds.length > 0) {
+		validRepositories = await findUnassignedRepositoriesByGithubRepoIdsForUser({
+			githubRepoIds: normalized.repositoryIds,
+			userId,
+		});
+
+		if (validRepositories.length !== normalized.repositoryIds.length) {
+			throw createHttpError("One or more repositories are invalid, already assigned, or you do not have access to them", 400);
+		}
+	}
 
 	const { project, repositories } = await withTransaction(async (transactionQuery) => {
 		const createdProject = await createProjectRecord({
@@ -125,14 +141,14 @@ const createProject = async ({ userId, payload }) => {
 		});
 
 		const createdRepositories = [];
-		for (const repositoryInput of normalized.repositories) {
-			const repository = await addRepositoryToProject({
+		for (const repository of validRepositories) {
+			const repo = await addRepositoryToProject({
 				projectId: createdProject.id,
-				payload: repositoryInput,
+				payload: { repositoryId: repository.id },
 				userId,
 				queryFn: transactionQuery,
 			});
-			createdRepositories.push(repository);
+			createdRepositories.push(repo);
 		}
 
 		return {

@@ -143,6 +143,26 @@ const findRepositoryById = async (repositoryId, queryFn = query) => {
 	return result.rows[0] || null;
 };
 
+const findUnassignedRepositoriesByGithubRepoIdsForUser = async ({ githubRepoIds, userId }, queryFn = query) => {
+	if (!githubRepoIds || githubRepoIds.length === 0) return [];
+	
+	const placeholders = githubRepoIds.map((_, i) => `$${i + 2}`).join(", ");
+	
+	const result = await queryFn(
+		`SELECT ${REPOSITORY_COLUMNS}
+		 FROM repositories
+		 INNER JOIN github_installations gi ON gi.installation_id = repositories.installation_id
+		 WHERE repositories.github_repo_id IN (${placeholders})
+			AND repositories.project_id IS NULL
+			AND gi.user_id = $1
+			AND repositories.is_supported = TRUE`,
+			
+		[userId, ...githubRepoIds]
+	);
+
+	return result.rows;
+};
+
 const findRepositoryByIdForUser = async ({ repositoryId, userId }, queryFn = query) => {
 	const result = await queryFn(
 		`SELECT ${REPOSITORY_COLUMNS}
@@ -271,6 +291,7 @@ module.exports = {
 	listRepositoriesByProjectId,
 	findRepositoryById,
 	findRepositoryByIdForUser,
+	findUnassignedRepositoriesByGithubRepoIdsForUser,
 	findUnassignedRepositoryByInstallationAndGithub,
 	findUnassignedRepositoryByInstallationAndGithubForUser,
 	listUnassignedRepositoriesByInstallationId,

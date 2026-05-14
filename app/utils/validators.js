@@ -26,43 +26,15 @@ const validateRepositoryPayload = (repository, index = null) => {
 	const errors = [];
 	const prefix = index === null ? "repository" : `repositories[${index}]`;
 
-	if (!repository || typeof repository !== "object" || Array.isArray(repository)) {
-		errors.push(`${prefix} must be an object`);
+	if (!repository || Array.isArray(repository)) {
+		errors.push(`${prefix} must be an number`);
 		return errors;
 	}
 
-	const installationId = repository.installationId ?? repository.installation_id;
-	if (!isIntegerLike(installationId)) {
-		errors.push(`${prefix}.installation_id is required and must be an integer`);
-	}
-
 	const githubRepoId = repository.githubRepoId ?? repository.github_repo_id ?? repository.id;
+	// check the github repo id is a valid id in the database
 	if (!isIntegerLike(githubRepoId)) {
 		errors.push(`${prefix}.github_repo_id is required and must be an integer`);
-	}
-
-	const fullName =
-		repository.fullName ||
-		repository.full_name ||
-		((repository.owner?.login || repository.owner) && repository.name
-			? `${repository.owner?.login || repository.owner}/${repository.name}`
-			: undefined);
-	if (!isNonEmptyString(fullName) || fullName.length > 255 || !fullName.includes("/")) {
-		errors.push(`${prefix}.full_name is required and must be in owner/repo format`);
-	}
-
-	const defaultBranch = repository.defaultBranch || repository.default_branch;
-	if (defaultBranch !== undefined && (!isNonEmptyString(defaultBranch) || defaultBranch.length > 100)) {
-		errors.push(`${prefix}.default_branch must be a non-empty string up to 100 characters`);
-	}
-
-	if (repository.isPrivate !== undefined && repository.is_private !== undefined) {
-		errors.push(`${prefix} must use either isPrivate or is_private, not both`);
-	}
-
-	const isPrivate = repository.isPrivate ?? repository.is_private ?? repository.private;
-	if (isPrivate !== undefined && !isBoolean(isPrivate)) {
-		errors.push(`${prefix}.is_private must be boolean when provided`);
 	}
 
 	return errors;
@@ -79,20 +51,6 @@ const collectRepositoryAssignmentErrors = (repository, index = null) => {
 		}
 	} else {
 		errors.push(...validateRepositoryPayload(repository, index));
-	}
-
-	const status = repository?.status;
-	if (status !== undefined && !isNonEmptyString(status)) {
-		errors.push(`${prefix}.status must be a non-empty string when provided`);
-	}
-
-	if (status !== undefined && isNonEmptyString(status)) {
-		const allowedStatuses = ["pending", "indexing", "indexed", "error", "suspended"];
-		if (!allowedStatuses.includes(status)) {
-			errors.push(
-				`${prefix}.status must be one of pending, indexing, indexed, error, suspended`
-			);
-		}
 	}
 
 	return errors;
@@ -212,6 +170,7 @@ const validateProfileUpdatePayload = (body = {}) => {
 
 const validateCreateProjectPayload = (body = {}) => {
 	const errors = [];
+	console.log(`body name ${body.name}`)
 
 	if (!isNonEmptyString(body.name)) {
 		errors.push("name is required and must be a non-empty string");
@@ -223,16 +182,22 @@ const validateCreateProjectPayload = (body = {}) => {
 		errors.push("description must be a string when provided");
 	}
 
-	if (body.isPublic !== undefined && body.is_public !== undefined) {
-		errors.push("Use either isPublic or is_public, not both");
+	console.log(`desc ${body.description}`)
+
+	if (body.isPublic == undefined) {
+		errors.push("isPublic is undefined");
 	}
 
-	const isPublic = body.isPublic ?? body.is_public;
+	console.log(`public ${body.isPublic}`)
+
+	const isPublic = body.isPublic;
 	if (isPublic !== undefined && !isBoolean(isPublic)) {
 		errors.push("is_public must be boolean when provided");
 	}
 
-	const publicSlug = body.publicUrlSlug ?? body.public_url_slug;
+	console.log(`slug ${body.publicUrlSlug}`)
+
+	const publicSlug = body.publicUrlSlug;
 	if (publicSlug !== undefined) {
 		if (!isNonEmptyString(publicSlug)) {
 			errors.push("public_url_slug must be a non-empty string when provided");
@@ -243,16 +208,23 @@ const validateCreateProjectPayload = (body = {}) => {
 		}
 	}
 
-	const repositories = body.repositories;
-	if (repositories !== undefined) {
-		if (!Array.isArray(repositories)) {
-			errors.push("repositories must be an array when provided");
+	const repositoryIds = body.repositoryIds;
+
+	console.log(`repo ids ${repositoryIds}`)
+
+	if (repositoryIds !== undefined) {
+		if (!Array.isArray(repositoryIds)) {
+			errors.push("repositoryIds must be an array when provided");
 		} else {
-			repositories.forEach((repository, index) => {
-				errors.push(...collectRepositoryAssignmentErrors(repository, index));
+			repositoryIds.forEach((repoId, index) => {
+				if (!isIntegerLike(repoId)) {
+					errors.push(`repositoryIds[${index}] must be an integer`);
+				}
 			});
 		}
 	}
+
+	console.log(`errors ${errors}`)
 
 	return {
 		isValid: errors.length === 0,
