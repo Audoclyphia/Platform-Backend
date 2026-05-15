@@ -308,11 +308,10 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 			throw createHttpError("Repository is already assigned to another project", 409);
 		}
 
-		const isSupported = checkIsRepositorySupported(payload);
-
 		return updateRepository({
 			repositoryId: normalized.repositoryId,
 			projectId,
+			queryFn,
 		});
 	}
 
@@ -339,18 +338,10 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 			  });
 
 		if (unassignedRepository) {
-			const isSupported = checkIsRepositorySupported(payload);
 
 			return updateRepository({
 				repositoryId: unassignedRepository.id,
 				projectId,
-				fullName: normalized.fullName ?? unassignedRepository.full_name,
-				defaultBranch: normalized.defaultBranch ?? unassignedRepository.default_branch,
-				isPrivate:
-					normalized.isPrivate !== undefined
-						? normalized.isPrivate
-						: unassignedRepository.is_private,
-				isSupported,
 				status: requestedStatus,
 				queryFn,
 			});
@@ -361,20 +352,6 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 	await ensureUserOwnsInstallation({
 		installationId: normalized.installationId,
 		userId: validUserId,
-		queryFn,
-	});
-
-	const isSupported = checkIsRepositorySupported(payload);
-
-	return createRepositoryRecord({
-		projectId,
-		installationId: normalized.installationId,
-		githubRepoId: normalized.githubRepoId,
-		fullName: normalized.fullName,
-		defaultBranch: normalized.defaultBranch,
-		isPrivate: normalized.isPrivate,
-		isSupported,
-		status: requestedStatus,
 		queryFn,
 	});
 };

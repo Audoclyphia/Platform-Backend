@@ -37,9 +37,9 @@ const createHttpError = (message, statusCode) => {
 
 const normalizeProjectInput = (payload = {}) => ({
 	name: payload.name,
-	description: payload.description,
+	description: payload.description === "null" || payload.description === "" ? null : payload.description,
 	isPublic: payload.isPublic ?? payload.is_public,
-	publicUrlSlug: payload.publicUrlSlug ?? payload.public_url_slug,
+	publicUrlSlug: payload.publicUrlSlug === "null" || payload.publicUrlSlug === "" ? null : (payload.publicUrlSlug ?? payload.public_url_slug),
 	repositoryIds: Array.isArray(payload.repositoryIds) ? payload.repositoryIds : [],
 });
 

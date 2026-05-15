@@ -199,12 +199,8 @@ const validateCreateProjectPayload = (body = {}) => {
 
 	const publicSlug = body.publicUrlSlug;
 	if (publicSlug !== undefined) {
-		if (!isNonEmptyString(publicSlug)) {
-			errors.push("public_url_slug must be a non-empty string when provided");
-		} else if (publicSlug.length > 100) {
+		if (publicSlug.length > 100) {
 			errors.push("public_url_slug must be 100 characters or fewer");
-		} else if (!isValidPublicSlug(publicSlug)) {
-			errors.push("public_url_slug must be lowercase kebab-case");
 		}
 	}
 
@@ -265,12 +261,8 @@ const validateUpdateProjectPayload = (body = {}) => {
 
 	const publicSlug = body.publicUrlSlug ?? body.public_url_slug;
 	if (publicSlug !== undefined) {
-		if (!isNonEmptyString(publicSlug)) {
-			errors.push("public_url_slug must be a non-empty string when provided");
-		} else if (publicSlug.length > 100) {
+		if (publicSlug.length > 100) {
 			errors.push("public_url_slug must be 100 characters or fewer");
-		} else if (!isValidPublicSlug(publicSlug)) {
-			errors.push("public_url_slug must be lowercase kebab-case");
 		}
 	}
 
