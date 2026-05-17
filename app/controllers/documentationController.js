@@ -21,7 +21,7 @@ const getRepositoryConfigHandler = asyncHandler(async (req, res) => {
 	});
 
 	if (!config) {
-		throw createHttpError("Documentation config not found", 404);
+		return successResponse(res, null, "Documentation config not found");
 	}
 
 	return successResponse(res, config, "Documentation config fetched");

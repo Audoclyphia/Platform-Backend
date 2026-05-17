@@ -59,6 +59,11 @@ const listAvailableRepositoriesHandler = asyncHandler(async (req, res) => {
         req.query.installationId ?? req.query.installation_id,
         10
     );
+    
+    if (Number.isNaN(installationId)) {
+        return successResponse(res, [], "No installation ID provided");
+    }
+
     const repositories = await getUnassignedRepositoriesByInstallation({
         installationId,
         userId: req.user.sub,

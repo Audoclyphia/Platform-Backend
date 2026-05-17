@@ -285,6 +285,39 @@ const deleteRepositoryByInstallationAndGithub = async ({ installationId, githubR
 	return Boolean(result.rows[0]);
 };
 
+/**
+ * Hard-delete ALL repositories belonging to a given installation.
+ * Used when the GitHub App is uninstalled from an account.
+ *
+ * @param {{ installationId: string }} params
+ * @returns {Promise<number>} number of rows deleted
+ */
+const disconnectRepositoriesByInstallationId = async (
+	{ installationId },
+	queryFn = query
+) => {
+	const result = await queryFn(
+		`UPDATE repositories
+		 SET status = 'uninstalled',
+		     updated_at = NOW()
+		 WHERE installation_id = $1
+		 RETURNING id`,
+		[installationId]
+	);
+
+	return result.rowCount;
+};
+
+const deleteRepositoriesByInstallationId = async ({ installationId }, queryFn = query) => {
+	const result = await queryFn(
+		`DELETE FROM repositories
+		 WHERE installation_id = $1
+		 RETURNING id`,
+		[installationId]
+	);
+	return result.rows.length;
+};
+
 module.exports = {
 	createRepository,
 	updateRepository,
@@ -299,4 +332,6 @@ module.exports = {
 	findRepositoryInProject,
 	deleteRepositoryFromProject,
 	deleteRepositoryByInstallationAndGithub,
+	disconnectRepositoriesByInstallationId,
+	deleteRepositoriesByInstallationId,
 };

@@ -1,5 +1,5 @@
 const logger = require("../utils/logger");
-const { syncRepositoriesForIntegration } = require("../service/repositoryService");
+const { syncRepositoriesForIntegration, deleteInstallationData } = require("../service/repositoryService");
 const mqService = require("../service/mqService");
 const { MQ_PLATFORM_SYNC_QUEUE } = require("../config/constants");
 const {
@@ -22,7 +22,7 @@ const {
  * @param {Object} context.headers - Message headers
  */
 async function handlePlatformSync(payload, context) {
-	const { installation_id, delivery_id, user_id, repositories, removed_repository_ids } = payload;
+	const { installation_id, delivery_id, user_id, repositories, removed_repository_ids, installation_deleted } = payload;
 	const { correlationId } = context;
 
 	logger.info(
@@ -46,6 +46,42 @@ async function handlePlatformSync(payload, context) {
 			);
 			validationError.statusCode = 400;
 			throw validationError;
+		}
+
+		// ── Fast path: full installation deletion ──────────────────────────────
+		if (installation_deleted) {
+			logger.info(
+				{ correlationId, installationId: installation_id },
+				"[PlatformSync] Received installation_deleted=true — suspending installation data"
+			);
+
+			const result = await deleteInstallationData({ installationId: installation_id });
+
+			logger.info(
+				{ correlationId, installationId: installation_id, ...result },
+				"[PlatformSync] Installation data suspended successfully"
+			);
+
+			// Acknowledge the deletion to keep tracking consistent
+			try {
+				await publishSyncAcknowledgment(
+					{
+						installation_id,
+						delivery_id,
+						status: "SUCCESS",
+						synced_repositories: [],
+						message: "Installation deleted successfully",
+					},
+					{ correlationId }
+				);
+			} catch (ackError) {
+				logger.warn(
+					{ correlationId, err: ackError },
+					"Failed to publish sync acknowledgment for installation deletion"
+				);
+			}
+
+			return result;
 		}
 
 		if ((!Array.isArray(repositories) || repositories.length === 0) && (!Array.isArray(removed_repository_ids) || removed_repository_ids.length === 0)) {

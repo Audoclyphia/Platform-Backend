@@ -413,6 +413,10 @@ message PlatformSyncRequest {
   string user_id = 3;
   repeated InitRepository repositories = 4;
   repeated string removed_repository_ids = 5;
+  // When true, the GitHub App was fully uninstalled from this account.
+  // The backend must delete all repositories and the installation record.
+  // Repositories and removed_repository_ids are ignored when this is true.
+  bool installation_deleted = 6;
 }
 
 message InitializeRequest {

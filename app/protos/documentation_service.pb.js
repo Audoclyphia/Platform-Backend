@@ -10444,6 +10444,7 @@ $root.documentation = (function() {
          * @property {string|null} [user_id] PlatformSyncRequest user_id
          * @property {Array.<documentation.IInitRepository>|null} [repositories] PlatformSyncRequest repositories
          * @property {Array.<string>|null} [removed_repository_ids] PlatformSyncRequest removed_repository_ids
+         * @property {boolean|null} [installation_deleted] PlatformSyncRequest installation_deleted
          */
 
         /**
@@ -10504,6 +10505,14 @@ $root.documentation = (function() {
         PlatformSyncRequest.prototype.removed_repository_ids = $util.emptyArray;
 
         /**
+         * PlatformSyncRequest installation_deleted.
+         * @member {boolean} installation_deleted
+         * @memberof documentation.PlatformSyncRequest
+         * @instance
+         */
+        PlatformSyncRequest.prototype.installation_deleted = false;
+
+        /**
          * Creates a new PlatformSyncRequest instance using the specified properties.
          * @function create
          * @memberof documentation.PlatformSyncRequest
@@ -10539,6 +10548,8 @@ $root.documentation = (function() {
             if (message.removed_repository_ids != null && message.removed_repository_ids.length)
                 for (var i = 0; i < message.removed_repository_ids.length; ++i)
                     writer.uint32(/* id 5, wireType 2 =*/42).string(message.removed_repository_ids[i]);
+            if (message.installation_deleted != null && Object.hasOwnProperty.call(message, "installation_deleted"))
+                writer.uint32(/* id 6, wireType 0 =*/48).bool(message.installation_deleted);
             return writer;
         };
 
@@ -10597,6 +10608,10 @@ $root.documentation = (function() {
                         if (!(message.removed_repository_ids && message.removed_repository_ids.length))
                             message.removed_repository_ids = [];
                         message.removed_repository_ids.push(reader.string());
+                        break;
+                    }
+                case 6: {
+                        message.installation_deleted = reader.bool();
                         break;
                     }
                 default:
@@ -10659,6 +10674,9 @@ $root.documentation = (function() {
                     if (!$util.isString(message.removed_repository_ids[i]))
                         return "removed_repository_ids: string[] expected";
             }
+            if (message.installation_deleted != null && message.hasOwnProperty("installation_deleted"))
+                if (typeof message.installation_deleted !== "boolean")
+                    return "installation_deleted: boolean expected";
             return null;
         };
 
@@ -10697,6 +10715,8 @@ $root.documentation = (function() {
                 for (var i = 0; i < object.removed_repository_ids.length; ++i)
                     message.removed_repository_ids[i] = String(object.removed_repository_ids[i]);
             }
+            if (object.installation_deleted != null)
+                message.installation_deleted = Boolean(object.installation_deleted);
             return message;
         };
 
@@ -10721,6 +10741,7 @@ $root.documentation = (function() {
                 object.installation_id = "";
                 object.delivery_id = "";
                 object.user_id = "";
+                object.installation_deleted = false;
             }
             if (message.installation_id != null && message.hasOwnProperty("installation_id"))
                 object.installation_id = message.installation_id;
@@ -10738,6 +10759,8 @@ $root.documentation = (function() {
                 for (var j = 0; j < message.removed_repository_ids.length; ++j)
                     object.removed_repository_ids[j] = message.removed_repository_ids[j];
             }
+            if (message.installation_deleted != null && message.hasOwnProperty("installation_deleted"))
+                object.installation_deleted = message.installation_deleted;
             return object;
         };
 

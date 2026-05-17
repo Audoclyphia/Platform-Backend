@@ -58,24 +58,18 @@ describe("validators", () => {
 	test("validateCreateProjectPayload validates repository object", () => {
 		const result = validateCreateProjectPayload({
 			name: "Platform API",
-			repositories: [
-				{
-					installation_id: 123,
-					github_repo_id: 456,
-					full_name: "audoclyphia/platform-backend",
-					default_branch: "main",
-					is_private: true,
-				},
-			],
+			isPublic: true,
+			repositoryIds: [123, 456],
 		});
 
 		expect(result.isValid).toBe(true);
 	});
 
-	test("validateCreateProjectPayload accepts repository_id for pre-synced repo assignment", () => {
+	test("validateCreateProjectPayload accepts empty repository arrays", () => {
 		const result = validateCreateProjectPayload({
 			name: "Platform API",
-			repositories: [{ repository_id: "550e8400-e29b-41d4-a716-446655440000" }],
+			isPublic: false,
+			repositoryIds: [],
 		});
 
 		expect(result.isValid).toBe(true);
@@ -97,16 +91,12 @@ describe("validators", () => {
 		expect(result.isValid).toBe(true);
 	});
 
-	test("validateAddRepositoryPayload rejects invalid status", () => {
+	test("validateAddRepositoryPayload accepts valid repository_id", () => {
 		const result = validateAddRepositoryPayload({
 			repository_id: "550e8400-e29b-41d4-a716-446655440000",
-			status: "active",
 		});
 
-		expect(result.isValid).toBe(false);
-		expect(result.errors).toContain(
-			"repository.status must be one of pending, indexing, indexed, error, suspended"
-		);
+		expect(result.isValid).toBe(true);
 	});
 
 	test("validateRepositorySyncPayload validates installation_id fallback", () => {

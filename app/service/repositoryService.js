@@ -10,6 +10,8 @@ const {
 	findRepositoryInProject,
 	deleteRepositoryFromProject,
 	deleteRepositoryByInstallationAndGithub,
+	disconnectRepositoriesByInstallationId,
+	deleteRepositoriesByInstallationId,
 } = require("../models/Repository");
 const { findProjectAccess } = require("../models/Project");
 const {
@@ -17,7 +19,10 @@ const {
 	findGitHubInstallationByIdForUser,
 	createGitHubInstallationPlaceholder,
   upsertGitHubInstallation,
+	suspendGitHubInstallation,
+	deleteGitHubInstallation,
 } = require("../models/GitHubInstallation");
+const { withTransaction } = require("../config/database");
 const logger = require("../utils/logger");
 
 const createHttpError = (message, statusCode) => {
@@ -129,8 +134,18 @@ const ensureInstallationExistsForIntegration = async ({
 
 const checkIsRepositorySupported = (payload) => {
 	const languages = payload.language_percentages || payload.languagePercentages || payload.languages;
-	if (!languages || typeof languages !== 'object') {
-		logger.warn(`No language_percentages found for repository: ${payload.full_name}`);
+
+	// A missing / non-object field means the language data was never fetched — pipeline error.
+	if (!languages || typeof languages !== 'object' || Array.isArray(languages)) {
+		logger.warn(`No language_percentages field for repository: ${payload.full_name} (pipeline error)`);
+		return false;
+	}
+
+	const entries = Object.entries(languages);
+
+	// An empty map is valid: the repository simply has no code yet.
+	if (entries.length === 0) {
+		logger.info(`Repository ${payload.full_name} has no languages (empty repo) — marking as unsupported`);
 		return false;
 	}
 
@@ -138,36 +153,38 @@ const checkIsRepositorySupported = (payload) => {
 	let supportedValue = 0;
 	const supportedList = ["python", "javascript", "java", "c++", "cpp", "c"];
 
-	logger.info(`Repo ${payload.full_name} has languages:}`)
+	logger.info(`Repo ${payload.full_name} has languages: ${JSON.stringify(languages)}`);
 
-	for (const [lang, val] of Object.entries(languages)) {
-		let numVal = val;
+	for (const [lang, val] of entries) {
+		let numVal;
 		if (typeof val === 'string') {
 			numVal = Number.parseFloat(val.replace(/[^0-9.]/g, ''));
 		} else {
 			numVal = Number(val);
 		}
-		logger.info(`Language: ${lang}, Value: ${val}, NumVal: ${numVal}`)
 
-		if (Number.isNaN(numVal)) continue;
+		if (Number.isNaN(numVal) || numVal <= 0) continue;
 
 		totalValue += numVal;
-		
+
 		// Clean up the language string to remove any terminal tree characters or emojis
 		const cleanLang = lang.replace(/[^a-zA-Z+]/g, '').toLowerCase();
-		
+
 		if (supportedList.includes(cleanLang)) {
 			supportedValue += numVal;
 		}
 	}
 
-	if (totalValue === 0) return false;
+	if (totalValue === 0) {
+		logger.info(`Repository ${payload.full_name}: all language values are zero — marking as unsupported`);
+		return false;
+	}
 
 	const ratio = supportedValue / totalValue;
 	const isSupported = ratio >= 0.30;
-	
+
 	logger.info(`Repository ${payload.full_name} language support checked. Ratio: ${(ratio * 100).toFixed(2)}%, Supported: ${isSupported}`);
-	
+
 	return isSupported;
 };
 
@@ -222,66 +239,74 @@ const syncRepositoriesForIntegration = async ({ installationId, repositories, re
 	// Validate userId is a proper UUID (prevent GitHub integer IDs from causing DB errors)
 	let validUserId = isValidUUID(userId) ? userId : null;
 
-	if (installationId !== undefined && repositories.length > 0) {
-		const firstRepo = repositories[0];
-		let accountLogin = null;
-		let accountType = "User";
+	const performSync = async (txQueryFn) => {
+		if (installationId !== undefined && repositories.length > 0) {
+			const firstRepo = repositories[0];
+			let accountLogin = null;
+			let accountType = "User";
 
-		if (firstRepo.owner) {
-			accountLogin = firstRepo.owner.login || firstRepo.owner.name;
-			accountType = firstRepo.owner.type || "User";
-		} else if (firstRepo.full_name || firstRepo.fullName) {
-			const fullName = firstRepo.full_name || firstRepo.fullName;
-			accountLogin = fullName.split('/')[0];
+			if (firstRepo.owner) {
+				accountLogin = firstRepo.owner.login || firstRepo.owner.name;
+				accountType = firstRepo.owner.type || "User";
+			} else if (firstRepo.full_name || firstRepo.fullName) {
+				const fullName = firstRepo.full_name || firstRepo.fullName;
+				accountLogin = fullName.split('/')[0];
+			}
+
+			await upsertGitHubInstallation({
+				installationId,
+				userId: validUserId,
+				accountLogin,
+				accountType,
+			}, txQueryFn);
 		}
 
-		await upsertGitHubInstallation({
-			installationId,
-			userId: validUserId,
-			accountLogin,
-			accountType,
+		const normalizedRepositories = repositories.map((repository) => {
+			const repositoryPayload = { ...repository };
+			if (installationId !== undefined && repositoryPayload.installation_id === undefined) {
+				repositoryPayload.installation_id = installationId;
+			}
+			return repositoryPayload;
 		});
-	}
 
-	const normalizedRepositories = repositories.map((repository) => {
-		const repositoryPayload = { ...repository };
-		if (installationId !== undefined && repositoryPayload.installation_id === undefined) {
-			repositoryPayload.installation_id = installationId;
-		}
-		return repositoryPayload;
-	});
+		const parsedInstallationId = parseInteger(
+			installationId ?? normalizedRepositories[0]?.installation_id ?? normalizedRepositories[0]?.installationId
+		);
 
-	const parsedInstallationId = parseInteger(
-		installationId ?? normalizedRepositories[0]?.installation_id ?? normalizedRepositories[0]?.installationId
-	);
-
-	await ensureInstallationExistsForIntegration({
-		installationId: parsedInstallationId,
-		repositories: normalizedRepositories,
-		queryFn,
-	});
-
-	const results = [];
-	for (const repositoryPayload of normalizedRepositories) {
-		const repository = await createOrUpdateUnassignedRepository({
-			payload: repositoryPayload,
-			queryFn,
+		await ensureInstallationExistsForIntegration({
+			installationId: parsedInstallationId,
+			repositories: normalizedRepositories,
+			queryFn: txQueryFn,
 		});
-		results.push(repository);
-	}
 
-	for (const githubRepoIdStr of removedRepositoryIds) {
-		const githubRepoId = parseInteger(githubRepoIdStr);
-		if (githubRepoId) {
-			await deleteRepositoryByInstallationAndGithub({
-				installationId: parsedInstallationId,
-				githubRepoId,
-			}, queryFn);
-			logger.info(`Deleted repository with github ID ${githubRepoId} from installation ${parsedInstallationId}`);
+		const results = [];
+		for (const repositoryPayload of normalizedRepositories) {
+			const repository = await createOrUpdateUnassignedRepository({
+				payload: repositoryPayload,
+				queryFn: txQueryFn,
+			});
+			results.push(repository);
 		}
-	}
 
-	return results;
+		for (const githubRepoIdStr of removedRepositoryIds) {
+			const githubRepoId = parseInteger(githubRepoIdStr);
+			if (githubRepoId) {
+				await deleteRepositoryByInstallationAndGithub({
+					installationId: parsedInstallationId,
+					githubRepoId,
+				}, txQueryFn);
+				logger.info(`Deleted repository with github ID ${githubRepoId} from installation ${parsedInstallationId}`);
+			}
+		}
+
+		return results;
+	};
+
+	// If a transaction/query function is already provided, use it. Otherwise, wrap in a new transaction.
+	if (queryFn) {
+		return performSync(queryFn);
+	}
+	return withTransaction(performSync);
 };
 
 const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = undefined }) => {
@@ -443,6 +468,42 @@ const removeRepositoryFromProjectById = async ({ projectId, repositoryId }, quer
 	return true;
 };
 
+/**
+ * Delete everything in the platform DB that belongs to a GitHub installation.
+ * Called when the GitHub App is uninstalled from an account.
+ *
+ * Execution order:
+ *  1. Delete all repositories (child rows) — avoids FK constraint issues.
+ *  2. Delete the github_installations row (parent).
+ *
+ * @param {{ installationId: string|number }} params
+ * @returns {Promise<{ deletedRepositories: number, installationDeleted: boolean }>}
+ */
+const deleteInstallationData = async ({ installationId }) => {
+	const id = String(installationId);
+
+	logger.info({ installationId: id }, "[deleteInstallationData] Deleting all repos for installation");
+
+	return withTransaction(async (txQueryFn) => {
+		const disconnectedRepositories = await disconnectRepositoriesByInstallationId({ installationId: id }, txQueryFn);
+
+		logger.info(
+			{ installationId: id, disconnectedRepositories },
+			`[deleteInstallationData] Disconnected ${disconnectedRepositories} repositor${disconnectedRepositories === 1 ? 'y' : 'ies'}`
+		);
+
+		const installationSuspended = await suspendGitHubInstallation({ installationId: id }, txQueryFn);
+
+		if (installationSuspended) {
+			logger.info({ installationId: id }, "[deleteInstallationData] Installation record suspended (soft-deleted)");
+		} else {
+			logger.warn({ installationId: id }, "[deleteInstallationData] Installation record not found — may have already been cleaned up");
+		}
+
+		return { disconnectedRepositories, installationSuspended };
+	});
+};
+
 module.exports = {
 	normalizeRepositoryInput,
 	createRepository,
@@ -453,4 +514,5 @@ module.exports = {
 	getRepositoryById,
 	getRepositoryInProject,
 	removeRepositoryFromProjectById,
+	deleteInstallationData,
 };

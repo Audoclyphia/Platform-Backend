@@ -112,6 +112,35 @@ const linkGitHubInstallationToUser = async ({ installationId, userId }, queryFn 
 	return result.rows[0] || null;
 };
 
+/**
+ * Hard-delete a GitHub installation record.
+ * Call AFTER all child repositories have been removed.
+ *
+ * @param {{ installationId: string }} params
+ * @returns {Promise<boolean>} true if a row was deleted
+ */
+const suspendGitHubInstallation = async ({ installationId }, queryFn = query) => {
+	const result = await queryFn(
+		`UPDATE github_installations
+		 SET suspended_at = NOW(),
+		     updated_at = NOW()
+		 WHERE installation_id = $1
+		 RETURNING id`,
+		[installationId]
+	);
+	return Boolean(result.rows[0]);
+};
+
+const deleteGitHubInstallation = async ({ installationId }, queryFn = query) => {
+	const result = await queryFn(
+		`DELETE FROM github_installations
+		 WHERE installation_id = $1
+		 RETURNING id`,
+		[installationId]
+	);
+	return Boolean(result.rows[0]);
+};
+
 module.exports = {
 	findGitHubInstallationById,
 	findGitHubInstallationByIdForUser,
@@ -119,4 +148,6 @@ module.exports = {
 	createGitHubInstallationPlaceholder,
 	upsertGitHubInstallation,
 	linkGitHubInstallationToUser,
+	suspendGitHubInstallation,
+	deleteGitHubInstallation,
 };
