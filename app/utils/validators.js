@@ -198,9 +198,11 @@ const validateCreateProjectPayload = (body = {}) => {
 	console.log(`slug ${body.publicUrlSlug}`)
 
 	const publicSlug = body.publicUrlSlug;
-	if (publicSlug !== undefined) {
+	if (publicSlug !== undefined && publicSlug !== null && publicSlug !== "") {
 		if (publicSlug.length > 100) {
 			errors.push("public_url_slug must be 100 characters or fewer");
+		} else if (!isValidPublicSlug(publicSlug)) {
+			errors.push("public_url_slug must contain only lowercase letters, numbers, and hyphens");
 		}
 	}
 
@@ -260,9 +262,11 @@ const validateUpdateProjectPayload = (body = {}) => {
 	}
 
 	const publicSlug = body.publicUrlSlug ?? body.public_url_slug;
-	if (publicSlug !== undefined) {
+	if (publicSlug !== undefined && publicSlug !== null && publicSlug !== "") {
 		if (publicSlug.length > 100) {
 			errors.push("public_url_slug must be 100 characters or fewer");
+		} else if (!isValidPublicSlug(publicSlug)) {
+			errors.push("public_url_slug must contain only lowercase letters, numbers, and hyphens");
 		}
 	}
 

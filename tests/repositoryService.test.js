@@ -14,6 +14,9 @@ jest.mock("../app/config/database", () => ({
 }));
 
 jest.mock("../app/models/Repository", () => ({
+	createRepository: jest.fn(),
+	updateRepository: jest.fn(),
+	findUnassignedRepositoryByInstallationAndGithub: jest.fn(),
 	disconnectRepositoriesByInstallationId: jest.fn(),
 	deleteRepositoryByInstallationAndGithub: jest.fn(),
 }));
@@ -81,6 +84,97 @@ describe("repositoryService (Soft Cleanup & ACID)", () => {
 				{ installationId: 123, githubRepoId: 456 },
 				expect.any(Function)
 			);
+		});
+
+		test("should reuse a soft-deleted repository on reinstall instead of inserting a duplicate", async () => {
+			const existingRepository = {
+				id: "old-repo-id",
+				installation_id: 133207095,
+				github_repo_id: 1235985425,
+				full_name: "audoclyphia-evals/petclinic-visits-service",
+				default_branch: "main",
+				is_private: true,
+				is_supported: true,
+				status: "uninstalled",
+			};
+
+			RepositoryModel.findUnassignedRepositoryByInstallationAndGithub.mockResolvedValueOnce(existingRepository);
+			RepositoryModel.updateRepository.mockResolvedValueOnce({
+				...existingRepository,
+				installation_id: 134485227,
+				status: "pending",
+			});
+			GitHubInstallationModel.findGitHubInstallationById.mockResolvedValueOnce({ installationId: 134485227 });
+			GitHubInstallationModel.upsertGitHubInstallation.mockResolvedValueOnce({ installationId: 134485227 });
+
+			await syncRepositoriesForIntegration({
+				installationId: 134485227,
+				repositories: [{
+					installation_id: 134485227,
+					github_repo_id: 1235985425,
+					full_name: "audoclyphia-evals/petclinic-visits-service",
+					default_branch: "main",
+					is_private: true,
+					language_percentages: { python: 100 },
+				}],
+				removedRepositoryIds: [],
+			});
+
+			expect(RepositoryModel.findUnassignedRepositoryByInstallationAndGithub).toHaveBeenCalledWith(
+				{ githubRepoId: 1235985425, queryFn: expect.any(Function) }
+			);
+			expect(RepositoryModel.updateRepository).toHaveBeenCalledWith(
+				expect.objectContaining({
+					repositoryId: "old-repo-id",
+					installationId: 134485227,
+					fullName: "audoclyphia-evals/petclinic-visits-service",
+					defaultBranch: "main",
+					isPrivate: true,
+					isSupported: true,
+					status: "pending",
+					queryFn: expect.any(Function),
+				})
+			);
+			expect(RepositoryModel.createRepository).not.toHaveBeenCalled();
+		});
+
+		test("should insert a new repository when no matching row exists", async () => {
+			RepositoryModel.findUnassignedRepositoryByInstallationAndGithub.mockResolvedValueOnce(null);
+			RepositoryModel.createRepository.mockResolvedValueOnce({
+				id: "new-repo-id",
+				installation_id: 134485227,
+				github_repo_id: 1235985425,
+			});
+			GitHubInstallationModel.findGitHubInstallationById.mockResolvedValueOnce({ installationId: 134485227 });
+			GitHubInstallationModel.upsertGitHubInstallation.mockResolvedValueOnce({ installationId: 134485227 });
+
+			await syncRepositoriesForIntegration({
+				installationId: 134485227,
+				repositories: [{
+					installation_id: 134485227,
+					github_repo_id: 1235985425,
+					full_name: "audoclyphia-evals/petclinic-visits-service",
+					default_branch: "main",
+					is_private: true,
+					language_percentages: { python: 100 },
+				}],
+				removedRepositoryIds: [],
+			});
+
+			expect(RepositoryModel.createRepository).toHaveBeenCalledWith(
+				expect.objectContaining({
+					projectId: null,
+					installationId: 134485227,
+					githubRepoId: 1235985425,
+					fullName: "audoclyphia-evals/petclinic-visits-service",
+					defaultBranch: "main",
+					isPrivate: true,
+					isSupported: true,
+					status: "pending",
+					queryFn: expect.any(Function),
+				})
+			);
+			expect(RepositoryModel.updateRepository).not.toHaveBeenCalled();
 		});
 	});
 });

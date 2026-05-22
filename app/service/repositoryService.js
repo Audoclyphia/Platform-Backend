@@ -195,7 +195,6 @@ const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined
 	const isSupported = checkIsRepositorySupported(payload);
 
 	const existing = await findUnassignedRepositoryByInstallationAndGithub({
-		installationId: normalized.installationId,
 		githubRepoId: normalized.githubRepoId,
 		queryFn,
 	});
@@ -203,11 +202,12 @@ const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined
 	if (existing) {
 		return updateRepository({
 			repositoryId: existing.id,
+			installationId: normalized.installationId,
 			fullName: normalized.fullName,
 			defaultBranch: normalized.defaultBranch,
 			isPrivate: normalized.isPrivate,
 			isSupported,
-			status: payload.status || existing.status || "pending",
+			status: payload.status || "pending",
 			queryFn,
 		});
 	}

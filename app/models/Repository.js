@@ -44,6 +44,7 @@ const createRepository = async ({
 
 const updateRepository = async ({
  	repositoryId,
+	installationId,
 	projectId,
 	fullName,
 	defaultBranch,
@@ -60,6 +61,12 @@ const updateRepository = async ({
 	const setClauses = [];
 	const values = [];
 	let paramIndex = 1;
+
+	if (installationId !== undefined) {
+		setClauses.push(`installation_id = $${paramIndex}`);
+		values.push(installationId);
+		paramIndex += 1;
+	}
 
 	if (projectId !== undefined) {
 		setClauses.push(`project_id = $${paramIndex}`);
@@ -177,19 +184,17 @@ const findRepositoryByIdForUser = async ({ repositoryId, userId }, queryFn = que
 };
 
 const findUnassignedRepositoryByInstallationAndGithub = async ({
-	installationId,
 	githubRepoId,
 	queryFn = query,
 }) => {
 	const result = await queryFn(
 		`SELECT ${REPOSITORY_COLUMNS}
 		 FROM repositories
-		 WHERE installation_id = $1
-			AND github_repo_id = $2
+		 WHERE github_repo_id = $1
 			AND project_id IS NULL
 		 ORDER BY updated_at DESC
 		 LIMIT 1`,
-		[installationId, githubRepoId]
+		[githubRepoId]
 	);
 
 	return result.rows[0] || null;
