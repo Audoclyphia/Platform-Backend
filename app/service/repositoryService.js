@@ -151,7 +151,22 @@ const checkIsRepositorySupported = (payload) => {
 
 	let totalValue = 0;
 	let supportedValue = 0;
-	const supportedList = ["python", "javascript", "java", "c++", "cpp", "c"];
+	let neutralValue = 0;
+	const supportedList = new Set(["python", "javascript", "java", "c++", "cpp", "c"]);
+	const neutralList = new Set([
+		"css",
+		"scss",
+		"sass",
+		"less",
+		"stylus",
+		"html",
+		"xml",
+		"json",
+		"yaml",
+		"markdown",
+		"mdx",
+		"svg",
+	]);
 
 	logger.info(`Repo ${payload.full_name} has languages: ${JSON.stringify(languages)}`);
 
@@ -165,25 +180,31 @@ const checkIsRepositorySupported = (payload) => {
 
 		if (Number.isNaN(numVal) || numVal <= 0) continue;
 
-		totalValue += numVal;
-
 		// Clean up the language string to remove any terminal tree characters or emojis
 		const cleanLang = lang.replace(/[^a-zA-Z+]/g, '').toLowerCase();
 
-		if (supportedList.includes(cleanLang)) {
+		// Exclude non-indexable asset/markup languages from the support ratio.
+		if (neutralList.has(cleanLang)) {
+			neutralValue += numVal;
+			continue;
+		}
+
+		totalValue += numVal;
+
+		if (supportedList.has(cleanLang)) {
 			supportedValue += numVal;
 		}
 	}
 
 	if (totalValue === 0) {
-		logger.info(`Repository ${payload.full_name}: all language values are zero — marking as unsupported`);
+		logger.info(`Repository ${payload.full_name}: only non-indexable languages detected — marking as unsupported`);
 		return false;
 	}
 
 	const ratio = supportedValue / totalValue;
 	const isSupported = ratio >= 0.30;
 
-	logger.info(`Repository ${payload.full_name} language support checked. Ratio: ${(ratio * 100).toFixed(2)}%, Supported: ${isSupported}`);
+	logger.info(`Repository ${payload.full_name} language support checked. Indexable ratio: ${(ratio * 100).toFixed(2)}%, Supported: ${isSupported}`);
 
 	return isSupported;
 };

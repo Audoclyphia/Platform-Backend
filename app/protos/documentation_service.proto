@@ -129,19 +129,18 @@ enum OutputFormat {
   RESTRUCTURED_TEXT = 2;
   HTML = 3;
   PDF = 4;
+  MERMAID = 5;
+  PLANTUML = 6;
+  YAML = 7;
+  CODE = 8;
 }
 
 enum DocumentationType {
   README = 0;
   API_REFERENCE = 1;
-  ARCHITECTURE = 2;
-  GETTING_STARTED = 3;
-  CONTRIBUTING_GUIDE = 4;
-  CODE_OF_CONDUCT = 5;
-  CHANGELOG = 6;
-  DEPLOYMENT_GUIDE = 7;
-  TROUBLESHOOTING = 8;
-  FAQ = 9;
+  DIAGRAM = 2;
+  CHANGELOG = 3;
+  CODE_FILE = 4;
 }
 
 
@@ -162,6 +161,7 @@ enum TaskType {
   REGENERATE = 3;
   VALIDATE = 4;
   REPARSE = 5;
+  DELETE = 6;
 }
 
 message TaskMetadata {
@@ -209,6 +209,24 @@ message UpdateTask {
   optional string config_id = 8;
 }
 
+message RepoDelete {
+  string repo_id = 1;
+}
+
+message ProjectDelete {
+  bool delete_project = 1;
+}
+
+message DeleteTask {
+  TaskMetadata metadata = 1;
+  string project_id = 2;
+
+  oneof target {
+    RepoDelete repo = 3;
+    ProjectDelete project = 4;
+  }
+}
+
 message InitRepository{
   string repository_id = 1;
   string installation_id = 2;
@@ -236,6 +254,7 @@ message TaskWrapper {
     UpdateTask update_task = 2;
     ProjectInitTask project_init_task = 6;
     MultiAgentTask multi_agent_task = 7;
+    DeleteTask delete_task = 9;
   }
 
   // Retry bookkeeping

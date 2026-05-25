@@ -5,6 +5,7 @@ const protoRoot = require("../protos/documentation_service.pb");
 const {
 	RABBITMQ_URL,
 	MQ_INTEGRATION_QUEUE,
+	MQ_INDEXING_QUEUE,
 	MQ_PLATFORM_SYNC_QUEUE,
 	MQ_DEAD_LETTER_QUEUE,
 	MQ_PUBLISH_PERSISTENT,
@@ -96,6 +97,53 @@ const buildProjectInitTaskWrapper = ({ eventType, payload, options = {} }) => {
 	};
 };
 
+const buildDeleteTaskWrapper = ({ eventType, payload, options = {} }) => {
+	const now = new Date();
+	const projectId = normalizeRequiredString(
+		payload.project_id ?? payload.projectId ?? payload.project?.project_id ?? payload.project?.projectId
+	);
+	const repoFullName = normalizeOptionalString(
+		payload.repo_full_name ?? payload.repoFullName ?? payload.full_name ?? payload.fullName
+	);
+	const deleteProject = payload.delete_project === true || payload.deleteProject === true;
+
+	const metadata = {
+		task_id: options.messageId || randomUUID(),
+		correlation_id: options.correlationId || options.messageId || randomUUID(),
+		task_type: TaskTypeEnum.DELETE ?? 6,
+		source_service: "platform-backend",
+		created_at: toProtoTimestamp(now),
+		priority: 7,
+		labels: {
+			event_type: eventType,
+			...(projectId ? { project_id: projectId } : {}),
+			...(repoFullName ? { repo_full_name: repoFullName } : {}),
+		},
+	};
+
+	const deleteTask = {
+		metadata,
+		project_id: projectId,
+	};
+
+	if (repoFullName) {
+		deleteTask.repo = { repo_id: repoFullName };
+	} else if (deleteProject) {
+		deleteTask.project = { delete_project: true };
+	} else {
+		const error = new Error("DeleteTask requires repo full name or delete_project flag");
+		error.statusCode = 400;
+		throw error;
+	}
+
+	return {
+		project_id: projectId,
+		delete_task: deleteTask,
+		retry_count: 0,
+		first_attempt_at: toProtoTimestamp(now),
+	};
+};
+
 const encodeTaskWrapper = (taskWrapperPayload) => {
 	if (!TaskWrapperMessage) {
 		const error = new Error("TaskWrapper protobuf schema is not loaded");
@@ -158,6 +206,7 @@ class RabbitMQService {
 								}
 
 								await this.consumeChannel.assertQueue(MQ_INTEGRATION_QUEUE, { durable: true });
+								await this.consumeChannel.assertQueue(MQ_INDEXING_QUEUE, { durable: true });
 								await this.consumeChannel.assertQueue(MQ_DEAD_LETTER_QUEUE, { durable: true });
 
 				this.#bindConnectionEvents();
@@ -257,6 +306,7 @@ class RabbitMQService {
 			headers = {},
 			correlationId,
 			messageId,
+			queue = MQ_INTEGRATION_QUEUE,
 			contentType = "application/x-protobuf",
 		} = options;
 
@@ -275,7 +325,7 @@ class RabbitMQService {
 		};
 
 		const isQueued = this.publishChannel.sendToQueue(
-			MQ_INTEGRATION_QUEUE,
+			queue,
 			this.#toBuffer(encodedPayload),
 			publishOptions
 		);
@@ -287,8 +337,8 @@ class RabbitMQService {
 		}
 
 		logger.info(
-			{ eventType, queue: MQ_INTEGRATION_QUEUE, payloadBytes: encodedPayload.length },
-			"Protobuf integration event published"
+			{ eventType, queue, payloadBytes: encodedPayload.length },
+			"Protobuf event published"
 		);
 	}
 
@@ -310,6 +360,32 @@ class RabbitMQService {
 		});
 
 		return this.publishTaskWrapper("repo.added", taskWrapperPayload, options);
+	}
+
+	async publishRepositoryRemovedEvent(payload, options = {}) {
+		const taskWrapperPayload = buildDeleteTaskWrapper({
+			eventType: "repo.removed",
+			payload,
+			options,
+		});
+
+		return this.publishTaskWrapper("repo.removed", taskWrapperPayload, {
+			...options,
+			queue: MQ_INDEXING_QUEUE,
+		});
+	}
+
+	async publishProjectDeletedEvent(payload, options = {}) {
+		const taskWrapperPayload = buildDeleteTaskWrapper({
+			eventType: "project.deleted",
+			payload,
+			options,
+		});
+
+		return this.publishTaskWrapper("project.deleted", taskWrapperPayload, {
+			...options,
+			queue: MQ_INDEXING_QUEUE,
+		});
 	}
 
 	async close() {

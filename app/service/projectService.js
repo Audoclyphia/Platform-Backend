@@ -105,6 +105,34 @@ const dispatchRepositoryAddedEvent = async ({ project, repository }) => {
 	}
 };
 
+const dispatchRepositoryRemovedEvent = async ({ project, repository }) => {
+	try {
+		await mqService.publishRepositoryRemovedEvent({
+			project_id: project.id,
+			repo_full_name: repository.full_name,
+		});
+	} catch (error) {
+		logger.error(
+			{ err: error, projectId: project.id, repositoryId: repository.id },
+			"Failed to dispatch repo.removed event to indexing queue"
+		);
+	}
+};
+
+const dispatchProjectDeletedEvent = async ({ project }) => {
+	try {
+		await mqService.publishProjectDeletedEvent({
+			project_id: project.id,
+			delete_project: true,
+		});
+	} catch (error) {
+		logger.error(
+			{ err: error, projectId: project.id },
+			"Failed to dispatch project.deleted event to indexing queue"
+		);
+	}
+};
+
 const createProject = async ({ userId, payload }) => {
 	console.log(`payload ${payload}`)
 	const normalized = normalizeProjectInput(payload);
@@ -220,13 +248,14 @@ const updateProject = async ({ projectId, userId, payload }) => {
 };
 
 const deleteProject = async ({ projectId, userId }) => {
-	await ensureProjectRole({
+	const project = await ensureProjectRole({
 		projectId,
 		userId,
 		allowedRoles: [OWNER_ROLE],
 	});
 
 	await deleteProjectRecord(projectId);
+	await dispatchProjectDeletedEvent({ project });
 	return true;
 };
 
@@ -249,16 +278,24 @@ const createProjectRepository = async ({ projectId, userId, payload }) => {
 };
 
 const deleteProjectRepository = async ({ projectId, userId, repositoryId }) => {
-	await ensureProjectRole({
+	const project = await ensureProjectRole({
 		projectId,
 		userId,
 		allowedRoles: Array.from(MANAGER_ROLES),
+	});
+
+	const repository = await getRepositoryInProject({
+		projectId,
+		repositoryId,
+		userId,
 	});
 
 	await removeRepositoryFromProjectById({
 		projectId,
 		repositoryId,
 	});
+
+	await dispatchRepositoryRemovedEvent({ project, repository });
 
 	return true;
 };

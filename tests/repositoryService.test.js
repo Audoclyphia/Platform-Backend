@@ -176,5 +176,35 @@ describe("repositoryService (Soft Cleanup & ACID)", () => {
 			);
 			expect(RepositoryModel.updateRepository).not.toHaveBeenCalled();
 		});
+
+		test("treats non-indexable languages as neutral when computing support", async () => {
+			RepositoryModel.findUnassignedRepositoryByInstallationAndGithub.mockResolvedValueOnce(null);
+			RepositoryModel.createRepository.mockResolvedValueOnce({
+				id: "new-frontend-repo-id",
+				installation_id: 134485227,
+				github_repo_id: 777,
+			});
+			GitHubInstallationModel.findGitHubInstallationById.mockResolvedValueOnce({ installationId: 134485227 });
+			GitHubInstallationModel.upsertGitHubInstallation.mockResolvedValueOnce({ installationId: 134485227 });
+
+			await syncRepositoriesForIntegration({
+				installationId: 134485227,
+				repositories: [{
+					installation_id: 134485227,
+					github_repo_id: 777,
+					full_name: "owner/frontend-repo",
+					default_branch: "main",
+					is_private: false,
+					language_percentages: { CSS: 80, JavaScript: 20 },
+				}],
+				removedRepositoryIds: [],
+			});
+
+			expect(RepositoryModel.createRepository).toHaveBeenCalledWith(
+				expect.objectContaining({
+					isSupported: true,
+				})
+			);
+		});
 	});
 });

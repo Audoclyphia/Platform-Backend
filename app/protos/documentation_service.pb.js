@@ -3600,6 +3600,10 @@ $root.documentation = (function() {
      * @property {number} RESTRUCTURED_TEXT=2 RESTRUCTURED_TEXT value
      * @property {number} HTML=3 HTML value
      * @property {number} PDF=4 PDF value
+     * @property {number} MERMAID=5 MERMAID value
+     * @property {number} PLANTUML=6 PLANTUML value
+     * @property {number} YAML=7 YAML value
+     * @property {number} CODE=8 CODE value
      */
     documentation.OutputFormat = (function() {
         var valuesById = {}, values = Object.create(valuesById);
@@ -3608,6 +3612,10 @@ $root.documentation = (function() {
         values[valuesById[2] = "RESTRUCTURED_TEXT"] = 2;
         values[valuesById[3] = "HTML"] = 3;
         values[valuesById[4] = "PDF"] = 4;
+        values[valuesById[5] = "MERMAID"] = 5;
+        values[valuesById[6] = "PLANTUML"] = 6;
+        values[valuesById[7] = "YAML"] = 7;
+        values[valuesById[8] = "CODE"] = 8;
         return values;
     })();
 
@@ -3617,27 +3625,17 @@ $root.documentation = (function() {
      * @enum {number}
      * @property {number} README=0 README value
      * @property {number} API_REFERENCE=1 API_REFERENCE value
-     * @property {number} ARCHITECTURE=2 ARCHITECTURE value
-     * @property {number} GETTING_STARTED=3 GETTING_STARTED value
-     * @property {number} CONTRIBUTING_GUIDE=4 CONTRIBUTING_GUIDE value
-     * @property {number} CODE_OF_CONDUCT=5 CODE_OF_CONDUCT value
-     * @property {number} CHANGELOG=6 CHANGELOG value
-     * @property {number} DEPLOYMENT_GUIDE=7 DEPLOYMENT_GUIDE value
-     * @property {number} TROUBLESHOOTING=8 TROUBLESHOOTING value
-     * @property {number} FAQ=9 FAQ value
+     * @property {number} DIAGRAM=2 DIAGRAM value
+     * @property {number} CHANGELOG=3 CHANGELOG value
+     * @property {number} CODE_FILE=4 CODE_FILE value
      */
     documentation.DocumentationType = (function() {
         var valuesById = {}, values = Object.create(valuesById);
         values[valuesById[0] = "README"] = 0;
         values[valuesById[1] = "API_REFERENCE"] = 1;
-        values[valuesById[2] = "ARCHITECTURE"] = 2;
-        values[valuesById[3] = "GETTING_STARTED"] = 3;
-        values[valuesById[4] = "CONTRIBUTING_GUIDE"] = 4;
-        values[valuesById[5] = "CODE_OF_CONDUCT"] = 5;
-        values[valuesById[6] = "CHANGELOG"] = 6;
-        values[valuesById[7] = "DEPLOYMENT_GUIDE"] = 7;
-        values[valuesById[8] = "TROUBLESHOOTING"] = 8;
-        values[valuesById[9] = "FAQ"] = 9;
+        values[valuesById[2] = "DIAGRAM"] = 2;
+        values[valuesById[3] = "CHANGELOG"] = 3;
+        values[valuesById[4] = "CODE_FILE"] = 4;
         return values;
     })();
 
@@ -3651,6 +3649,7 @@ $root.documentation = (function() {
      * @property {number} REGENERATE=3 REGENERATE value
      * @property {number} VALIDATE=4 VALIDATE value
      * @property {number} REPARSE=5 REPARSE value
+     * @property {number} DELETE=6 DELETE value
      */
     documentation.TaskType = (function() {
         var valuesById = {}, values = Object.create(valuesById);
@@ -3660,6 +3659,7 @@ $root.documentation = (function() {
         values[valuesById[3] = "REGENERATE"] = 3;
         values[valuesById[4] = "VALIDATE"] = 4;
         values[valuesById[5] = "REPARSE"] = 5;
+        values[valuesById[6] = "DELETE"] = 6;
         return values;
     })();
 
@@ -3938,6 +3938,7 @@ $root.documentation = (function() {
                 case 3:
                 case 4:
                 case 5:
+                case 6:
                     break;
                 }
             if (message.source_service != null && message.hasOwnProperty("source_service"))
@@ -4013,6 +4014,10 @@ $root.documentation = (function() {
             case "REPARSE":
             case 5:
                 message.task_type = 5;
+                break;
+            case "DELETE":
+            case 6:
+                message.task_type = 6;
                 break;
             }
             if (object.source_service != null)
@@ -5085,6 +5090,733 @@ $root.documentation = (function() {
         return UpdateTask;
     })();
 
+    documentation.RepoDelete = (function() {
+
+        /**
+         * Properties of a RepoDelete.
+         * @memberof documentation
+         * @interface IRepoDelete
+         * @property {string|null} [repo_id] RepoDelete repo_id
+         */
+
+        /**
+         * Constructs a new RepoDelete.
+         * @memberof documentation
+         * @classdesc Represents a RepoDelete.
+         * @implements IRepoDelete
+         * @constructor
+         * @param {documentation.IRepoDelete=} [properties] Properties to set
+         */
+        function RepoDelete(properties) {
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * RepoDelete repo_id.
+         * @member {string} repo_id
+         * @memberof documentation.RepoDelete
+         * @instance
+         */
+        RepoDelete.prototype.repo_id = "";
+
+        /**
+         * Creates a new RepoDelete instance using the specified properties.
+         * @function create
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {documentation.IRepoDelete=} [properties] Properties to set
+         * @returns {documentation.RepoDelete} RepoDelete instance
+         */
+        RepoDelete.create = function create(properties) {
+            return new RepoDelete(properties);
+        };
+
+        /**
+         * Encodes the specified RepoDelete message. Does not implicitly {@link documentation.RepoDelete.verify|verify} messages.
+         * @function encode
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {documentation.IRepoDelete} message RepoDelete message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        RepoDelete.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.repo_id != null && Object.hasOwnProperty.call(message, "repo_id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.repo_id);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified RepoDelete message, length delimited. Does not implicitly {@link documentation.RepoDelete.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {documentation.IRepoDelete} message RepoDelete message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        RepoDelete.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a RepoDelete message from the specified reader or buffer.
+         * @function decode
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {documentation.RepoDelete} RepoDelete
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        RepoDelete.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.documentation.RepoDelete();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.repo_id = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a RepoDelete message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {documentation.RepoDelete} RepoDelete
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        RepoDelete.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a RepoDelete message.
+         * @function verify
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        RepoDelete.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
+                if (!$util.isString(message.repo_id))
+                    return "repo_id: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a RepoDelete message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {documentation.RepoDelete} RepoDelete
+         */
+        RepoDelete.fromObject = function fromObject(object) {
+            if (object instanceof $root.documentation.RepoDelete)
+                return object;
+            var message = new $root.documentation.RepoDelete();
+            if (object.repo_id != null)
+                message.repo_id = String(object.repo_id);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a RepoDelete message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {documentation.RepoDelete} message RepoDelete
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        RepoDelete.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.defaults)
+                object.repo_id = "";
+            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
+                object.repo_id = message.repo_id;
+            return object;
+        };
+
+        /**
+         * Converts this RepoDelete to JSON.
+         * @function toJSON
+         * @memberof documentation.RepoDelete
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        RepoDelete.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for RepoDelete
+         * @function getTypeUrl
+         * @memberof documentation.RepoDelete
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        RepoDelete.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/documentation.RepoDelete";
+        };
+
+        return RepoDelete;
+    })();
+
+    documentation.ProjectDelete = (function() {
+
+        /**
+         * Properties of a ProjectDelete.
+         * @memberof documentation
+         * @interface IProjectDelete
+         * @property {boolean|null} [delete_project] ProjectDelete delete_project
+         */
+
+        /**
+         * Constructs a new ProjectDelete.
+         * @memberof documentation
+         * @classdesc Represents a ProjectDelete.
+         * @implements IProjectDelete
+         * @constructor
+         * @param {documentation.IProjectDelete=} [properties] Properties to set
+         */
+        function ProjectDelete(properties) {
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ProjectDelete delete_project.
+         * @member {boolean} delete_project
+         * @memberof documentation.ProjectDelete
+         * @instance
+         */
+        ProjectDelete.prototype.delete_project = false;
+
+        /**
+         * Creates a new ProjectDelete instance using the specified properties.
+         * @function create
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {documentation.IProjectDelete=} [properties] Properties to set
+         * @returns {documentation.ProjectDelete} ProjectDelete instance
+         */
+        ProjectDelete.create = function create(properties) {
+            return new ProjectDelete(properties);
+        };
+
+        /**
+         * Encodes the specified ProjectDelete message. Does not implicitly {@link documentation.ProjectDelete.verify|verify} messages.
+         * @function encode
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {documentation.IProjectDelete} message ProjectDelete message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ProjectDelete.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.delete_project != null && Object.hasOwnProperty.call(message, "delete_project"))
+                writer.uint32(/* id 1, wireType 0 =*/8).bool(message.delete_project);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ProjectDelete message, length delimited. Does not implicitly {@link documentation.ProjectDelete.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {documentation.IProjectDelete} message ProjectDelete message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ProjectDelete.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a ProjectDelete message from the specified reader or buffer.
+         * @function decode
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {documentation.ProjectDelete} ProjectDelete
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ProjectDelete.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.documentation.ProjectDelete();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.delete_project = reader.bool();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a ProjectDelete message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {documentation.ProjectDelete} ProjectDelete
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ProjectDelete.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a ProjectDelete message.
+         * @function verify
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ProjectDelete.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.delete_project != null && message.hasOwnProperty("delete_project"))
+                if (typeof message.delete_project !== "boolean")
+                    return "delete_project: boolean expected";
+            return null;
+        };
+
+        /**
+         * Creates a ProjectDelete message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {documentation.ProjectDelete} ProjectDelete
+         */
+        ProjectDelete.fromObject = function fromObject(object) {
+            if (object instanceof $root.documentation.ProjectDelete)
+                return object;
+            var message = new $root.documentation.ProjectDelete();
+            if (object.delete_project != null)
+                message.delete_project = Boolean(object.delete_project);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a ProjectDelete message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {documentation.ProjectDelete} message ProjectDelete
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ProjectDelete.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.defaults)
+                object.delete_project = false;
+            if (message.delete_project != null && message.hasOwnProperty("delete_project"))
+                object.delete_project = message.delete_project;
+            return object;
+        };
+
+        /**
+         * Converts this ProjectDelete to JSON.
+         * @function toJSON
+         * @memberof documentation.ProjectDelete
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ProjectDelete.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ProjectDelete
+         * @function getTypeUrl
+         * @memberof documentation.ProjectDelete
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ProjectDelete.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/documentation.ProjectDelete";
+        };
+
+        return ProjectDelete;
+    })();
+
+    documentation.DeleteTask = (function() {
+
+        /**
+         * Properties of a DeleteTask.
+         * @memberof documentation
+         * @interface IDeleteTask
+         * @property {documentation.ITaskMetadata|null} [metadata] DeleteTask metadata
+         * @property {string|null} [project_id] DeleteTask project_id
+         * @property {documentation.IRepoDelete|null} [repo] DeleteTask repo
+         * @property {documentation.IProjectDelete|null} [project] DeleteTask project
+         */
+
+        /**
+         * Constructs a new DeleteTask.
+         * @memberof documentation
+         * @classdesc Represents a DeleteTask.
+         * @implements IDeleteTask
+         * @constructor
+         * @param {documentation.IDeleteTask=} [properties] Properties to set
+         */
+        function DeleteTask(properties) {
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * DeleteTask metadata.
+         * @member {documentation.ITaskMetadata|null|undefined} metadata
+         * @memberof documentation.DeleteTask
+         * @instance
+         */
+        DeleteTask.prototype.metadata = null;
+
+        /**
+         * DeleteTask project_id.
+         * @member {string} project_id
+         * @memberof documentation.DeleteTask
+         * @instance
+         */
+        DeleteTask.prototype.project_id = "";
+
+        /**
+         * DeleteTask repo.
+         * @member {documentation.IRepoDelete|null|undefined} repo
+         * @memberof documentation.DeleteTask
+         * @instance
+         */
+        DeleteTask.prototype.repo = null;
+
+        /**
+         * DeleteTask project.
+         * @member {documentation.IProjectDelete|null|undefined} project
+         * @memberof documentation.DeleteTask
+         * @instance
+         */
+        DeleteTask.prototype.project = null;
+
+        // OneOf field names bound to virtual getters and setters
+        var $oneOfFields;
+
+        /**
+         * DeleteTask target.
+         * @member {"repo"|"project"|undefined} target
+         * @memberof documentation.DeleteTask
+         * @instance
+         */
+        Object.defineProperty(DeleteTask.prototype, "target", {
+            get: $util.oneOfGetter($oneOfFields = ["repo", "project"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
+         * Creates a new DeleteTask instance using the specified properties.
+         * @function create
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {documentation.IDeleteTask=} [properties] Properties to set
+         * @returns {documentation.DeleteTask} DeleteTask instance
+         */
+        DeleteTask.create = function create(properties) {
+            return new DeleteTask(properties);
+        };
+
+        /**
+         * Encodes the specified DeleteTask message. Does not implicitly {@link documentation.DeleteTask.verify|verify} messages.
+         * @function encode
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {documentation.IDeleteTask} message DeleteTask message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        DeleteTask.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.metadata != null && Object.hasOwnProperty.call(message, "metadata"))
+                $root.documentation.TaskMetadata.encode(message.metadata, writer.uint32(/* id 1, wireType 2 =*/10).fork()).ldelim();
+            if (message.project_id != null && Object.hasOwnProperty.call(message, "project_id"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.project_id);
+            if (message.repo != null && Object.hasOwnProperty.call(message, "repo"))
+                $root.documentation.RepoDelete.encode(message.repo, writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.project != null && Object.hasOwnProperty.call(message, "project"))
+                $root.documentation.ProjectDelete.encode(message.project, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified DeleteTask message, length delimited. Does not implicitly {@link documentation.DeleteTask.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {documentation.IDeleteTask} message DeleteTask message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        DeleteTask.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a DeleteTask message from the specified reader or buffer.
+         * @function decode
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {documentation.DeleteTask} DeleteTask
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        DeleteTask.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.documentation.DeleteTask();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.metadata = $root.documentation.TaskMetadata.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 2: {
+                        message.project_id = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.repo = $root.documentation.RepoDelete.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 4: {
+                        message.project = $root.documentation.ProjectDelete.decode(reader, reader.uint32());
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a DeleteTask message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {documentation.DeleteTask} DeleteTask
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        DeleteTask.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a DeleteTask message.
+         * @function verify
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        DeleteTask.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            var properties = {};
+            if (message.metadata != null && message.hasOwnProperty("metadata")) {
+                var error = $root.documentation.TaskMetadata.verify(message.metadata);
+                if (error)
+                    return "metadata." + error;
+            }
+            if (message.project_id != null && message.hasOwnProperty("project_id"))
+                if (!$util.isString(message.project_id))
+                    return "project_id: string expected";
+            if (message.repo != null && message.hasOwnProperty("repo")) {
+                properties.target = 1;
+                {
+                    var error = $root.documentation.RepoDelete.verify(message.repo);
+                    if (error)
+                        return "repo." + error;
+                }
+            }
+            if (message.project != null && message.hasOwnProperty("project")) {
+                if (properties.target === 1)
+                    return "target: multiple values";
+                properties.target = 1;
+                {
+                    var error = $root.documentation.ProjectDelete.verify(message.project);
+                    if (error)
+                        return "project." + error;
+                }
+            }
+            return null;
+        };
+
+        /**
+         * Creates a DeleteTask message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {documentation.DeleteTask} DeleteTask
+         */
+        DeleteTask.fromObject = function fromObject(object) {
+            if (object instanceof $root.documentation.DeleteTask)
+                return object;
+            var message = new $root.documentation.DeleteTask();
+            if (object.metadata != null) {
+                if (typeof object.metadata !== "object")
+                    throw TypeError(".documentation.DeleteTask.metadata: object expected");
+                message.metadata = $root.documentation.TaskMetadata.fromObject(object.metadata);
+            }
+            if (object.project_id != null)
+                message.project_id = String(object.project_id);
+            if (object.repo != null) {
+                if (typeof object.repo !== "object")
+                    throw TypeError(".documentation.DeleteTask.repo: object expected");
+                message.repo = $root.documentation.RepoDelete.fromObject(object.repo);
+            }
+            if (object.project != null) {
+                if (typeof object.project !== "object")
+                    throw TypeError(".documentation.DeleteTask.project: object expected");
+                message.project = $root.documentation.ProjectDelete.fromObject(object.project);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a DeleteTask message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {documentation.DeleteTask} message DeleteTask
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        DeleteTask.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.defaults) {
+                object.metadata = null;
+                object.project_id = "";
+            }
+            if (message.metadata != null && message.hasOwnProperty("metadata"))
+                object.metadata = $root.documentation.TaskMetadata.toObject(message.metadata, options);
+            if (message.project_id != null && message.hasOwnProperty("project_id"))
+                object.project_id = message.project_id;
+            if (message.repo != null && message.hasOwnProperty("repo")) {
+                object.repo = $root.documentation.RepoDelete.toObject(message.repo, options);
+                if (options.oneofs)
+                    object.target = "repo";
+            }
+            if (message.project != null && message.hasOwnProperty("project")) {
+                object.project = $root.documentation.ProjectDelete.toObject(message.project, options);
+                if (options.oneofs)
+                    object.target = "project";
+            }
+            return object;
+        };
+
+        /**
+         * Converts this DeleteTask to JSON.
+         * @function toJSON
+         * @memberof documentation.DeleteTask
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        DeleteTask.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for DeleteTask
+         * @function getTypeUrl
+         * @memberof documentation.DeleteTask
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        DeleteTask.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/documentation.DeleteTask";
+        };
+
+        return DeleteTask;
+    })();
+
     documentation.InitRepository = (function() {
 
         /**
@@ -5791,6 +6523,7 @@ $root.documentation = (function() {
          * @property {documentation.IUpdateTask|null} [update_task] TaskWrapper update_task
          * @property {documentation.IProjectInitTask|null} [project_init_task] TaskWrapper project_init_task
          * @property {documentation.IMultiAgentTask|null} [multi_agent_task] TaskWrapper multi_agent_task
+         * @property {documentation.IDeleteTask|null} [delete_task] TaskWrapper delete_task
          * @property {number|null} [retry_count] TaskWrapper retry_count
          * @property {google.protobuf.ITimestamp|null} [first_attempt_at] TaskWrapper first_attempt_at
          * @property {string|null} [dead_letter_reason] TaskWrapper dead_letter_reason
@@ -5845,6 +6578,14 @@ $root.documentation = (function() {
         TaskWrapper.prototype.multi_agent_task = null;
 
         /**
+         * TaskWrapper delete_task.
+         * @member {documentation.IDeleteTask|null|undefined} delete_task
+         * @memberof documentation.TaskWrapper
+         * @instance
+         */
+        TaskWrapper.prototype.delete_task = null;
+
+        /**
          * TaskWrapper retry_count.
          * @member {number} retry_count
          * @memberof documentation.TaskWrapper
@@ -5881,12 +6622,12 @@ $root.documentation = (function() {
 
         /**
          * TaskWrapper task.
-         * @member {"initialize_task"|"update_task"|"project_init_task"|"multi_agent_task"|undefined} task
+         * @member {"initialize_task"|"update_task"|"project_init_task"|"multi_agent_task"|"delete_task"|undefined} task
          * @memberof documentation.TaskWrapper
          * @instance
          */
         Object.defineProperty(TaskWrapper.prototype, "task", {
-            get: $util.oneOfGetter($oneOfFields = ["initialize_task", "update_task", "project_init_task", "multi_agent_task"]),
+            get: $util.oneOfGetter($oneOfFields = ["initialize_task", "update_task", "project_init_task", "multi_agent_task", "delete_task"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -5930,6 +6671,8 @@ $root.documentation = (function() {
                 $root.documentation.MultiAgentTask.encode(message.multi_agent_task, writer.uint32(/* id 7, wireType 2 =*/58).fork()).ldelim();
             if (message.project_id != null && Object.hasOwnProperty.call(message, "project_id"))
                 writer.uint32(/* id 8, wireType 2 =*/66).string(message.project_id);
+            if (message.delete_task != null && Object.hasOwnProperty.call(message, "delete_task"))
+                $root.documentation.DeleteTask.encode(message.delete_task, writer.uint32(/* id 9, wireType 2 =*/74).fork()).ldelim();
             return writer;
         };
 
@@ -5980,6 +6723,10 @@ $root.documentation = (function() {
                     }
                 case 7: {
                         message.multi_agent_task = $root.documentation.MultiAgentTask.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 9: {
+                        message.delete_task = $root.documentation.DeleteTask.decode(reader, reader.uint32());
                         break;
                     }
                 case 3: {
@@ -6072,6 +6819,16 @@ $root.documentation = (function() {
                         return "multi_agent_task." + error;
                 }
             }
+            if (message.delete_task != null && message.hasOwnProperty("delete_task")) {
+                if (properties.task === 1)
+                    return "task: multiple values";
+                properties.task = 1;
+                {
+                    var error = $root.documentation.DeleteTask.verify(message.delete_task);
+                    if (error)
+                        return "delete_task." + error;
+                }
+            }
             if (message.retry_count != null && message.hasOwnProperty("retry_count"))
                 if (!$util.isInteger(message.retry_count))
                     return "retry_count: integer expected";
@@ -6120,6 +6877,11 @@ $root.documentation = (function() {
                 if (typeof object.multi_agent_task !== "object")
                     throw TypeError(".documentation.TaskWrapper.multi_agent_task: object expected");
                 message.multi_agent_task = $root.documentation.MultiAgentTask.fromObject(object.multi_agent_task);
+            }
+            if (object.delete_task != null) {
+                if (typeof object.delete_task !== "object")
+                    throw TypeError(".documentation.TaskWrapper.delete_task: object expected");
+                message.delete_task = $root.documentation.DeleteTask.fromObject(object.delete_task);
             }
             if (object.retry_count != null)
                 message.retry_count = object.retry_count | 0;
@@ -6182,6 +6944,11 @@ $root.documentation = (function() {
             }
             if (message.project_id != null && message.hasOwnProperty("project_id"))
                 object.project_id = message.project_id;
+            if (message.delete_task != null && message.hasOwnProperty("delete_task")) {
+                object.delete_task = $root.documentation.DeleteTask.toObject(message.delete_task, options);
+                if (options.oneofs)
+                    object.task = "delete_task";
+            }
             return object;
         };
 
@@ -6771,6 +7538,10 @@ $root.documentation = (function() {
                 case 2:
                 case 3:
                 case 4:
+                case 5:
+                case 6:
+                case 7:
+                case 8:
                     break;
                 }
             if (message.doc_type != null && message.hasOwnProperty("doc_type"))
@@ -6782,11 +7553,6 @@ $root.documentation = (function() {
                 case 2:
                 case 3:
                 case 4:
-                case 5:
-                case 6:
-                case 7:
-                case 8:
-                case 9:
                     break;
                 }
             if (message.is_main_readme != null && message.hasOwnProperty("is_main_readme"))
@@ -6862,6 +7628,22 @@ $root.documentation = (function() {
             case 4:
                 message.format = 4;
                 break;
+            case "MERMAID":
+            case 5:
+                message.format = 5;
+                break;
+            case "PLANTUML":
+            case 6:
+                message.format = 6;
+                break;
+            case "YAML":
+            case 7:
+                message.format = 7;
+                break;
+            case "CODE":
+            case 8:
+                message.format = 8;
+                break;
             }
             switch (object.doc_type) {
             default:
@@ -6878,37 +7660,17 @@ $root.documentation = (function() {
             case 1:
                 message.doc_type = 1;
                 break;
-            case "ARCHITECTURE":
+            case "DIAGRAM":
             case 2:
                 message.doc_type = 2;
                 break;
-            case "GETTING_STARTED":
+            case "CHANGELOG":
             case 3:
                 message.doc_type = 3;
                 break;
-            case "CONTRIBUTING_GUIDE":
+            case "CODE_FILE":
             case 4:
                 message.doc_type = 4;
-                break;
-            case "CODE_OF_CONDUCT":
-            case 5:
-                message.doc_type = 5;
-                break;
-            case "CHANGELOG":
-            case 6:
-                message.doc_type = 6;
-                break;
-            case "DEPLOYMENT_GUIDE":
-            case 7:
-                message.doc_type = 7;
-                break;
-            case "TROUBLESHOOTING":
-            case 8:
-                message.doc_type = 8;
-                break;
-            case "FAQ":
-            case 9:
-                message.doc_type = 9;
                 break;
             }
             if (object.is_main_readme != null)
@@ -9300,6 +10062,7 @@ $root.documentation = (function() {
                 case 3:
                 case 4:
                 case 5:
+                case 6:
                     break;
                 }
             if (message.added != null && message.hasOwnProperty("added")) {
@@ -9442,6 +10205,10 @@ $root.documentation = (function() {
             case "REPARSE":
             case 5:
                 message.task_type = 5;
+                break;
+            case "DELETE":
+            case 6:
+                message.task_type = 6;
                 break;
             }
             if (object.added) {
