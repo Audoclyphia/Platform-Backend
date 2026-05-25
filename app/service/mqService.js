@@ -148,11 +148,17 @@ class RabbitMQService {
 
 		while (attemptsLeft > 0 && !this.isClosing) {
 			try {
-				this.connection = await amqp.connect(RABBITMQ_URL);
-				this.channel = await this.connection.createChannel();
+								this.connection = await amqp.connect(RABBITMQ_URL);
+								// Create separate channels for consume and publish to avoid cross-role blocking
+								this.consumeChannel = await this.connection.createChannel();
+								try {
+									this.publishChannel = await this.connection.createConfirmChannel();
+								} catch (e) {
+									this.publishChannel = await this.connection.createChannel();
+								}
 
-				await this.channel.assertQueue(MQ_INTEGRATION_QUEUE, { durable: true });
-				await this.channel.assertQueue(MQ_DEAD_LETTER_QUEUE, { durable: true });
+								await this.consumeChannel.assertQueue(MQ_INTEGRATION_QUEUE, { durable: true });
+								await this.consumeChannel.assertQueue(MQ_DEAD_LETTER_QUEUE, { durable: true });
 
 				this.#bindConnectionEvents();
 				logger.info({ queue: MQ_INTEGRATION_QUEUE }, "RabbitMQ connected");
@@ -199,15 +205,30 @@ class RabbitMQService {
 			resetState();
 		});
 
-		this.channel.once("error", (error) => {
-			logger.error({ err: error }, "RabbitMQ channel error");
-			resetState();
-		});
+		if (this.consumeChannel) {
+			this.consumeChannel.once("error", (error) => {
+				logger.error({ err: error }, "RabbitMQ consume channel error");
+				resetState();
+			});
 
-		this.channel.once("close", () => {
-			logger.warn("RabbitMQ channel closed");
-			resetState();
-		});
+			this.consumeChannel.once("close", () => {
+				logger.warn("RabbitMQ consume channel closed");
+				resetState();
+			});
+		}
+
+		if (this.publishChannel) {
+			this.publishChannel.once("error", (error) => {
+				logger.error({ err: error }, "RabbitMQ publish channel error");
+				// don't reset consumers on publisher failure
+				this.publishChannel = null;
+			});
+
+			this.publishChannel.once("close", () => {
+				logger.warn("RabbitMQ publish channel closed");
+				this.publishChannel = null;
+			});
+		}
 	}
 
 	#toBuffer(payload) {
@@ -253,7 +274,7 @@ class RabbitMQService {
 			...(messageId ? { messageId } : {}),
 		};
 
-		const isQueued = this.channel.sendToQueue(
+		const isQueued = this.publishChannel.sendToQueue(
 			MQ_INTEGRATION_QUEUE,
 			this.#toBuffer(encodedPayload),
 			publishOptions
@@ -294,9 +315,13 @@ class RabbitMQService {
 	async close() {
 		this.isClosing = true;
 		try {
-			if (this.channel) {
-				await this.channel.close();
-			}
+				if (this.consumeChannel) {
+					await this.consumeChannel.close();
+				}
+				if (this.publishChannel) {
+					try { await this.publishChannel.waitForConfirms?.(); } catch (e) { /* ignore */ }
+					await this.publishChannel.close();
+				}
 			if (this.connection) {
 				await this.connection.close();
 			}
@@ -359,14 +384,14 @@ class RabbitMQService {
 		const { prefetch = 1, queue = MQ_PLATFORM_SYNC_QUEUE } = options;
 
 		// Assert the queue exists
-		await this.channel.assertQueue(queue, { durable: true });
+		await this.consumeChannel.assertQueue(queue, { durable: true });
 
 		// Set prefetch to ensure fair distribution
-		await this.channel.prefetch(prefetch);
+		await this.consumeChannel.prefetch(prefetch);
 
 		logger.info({ queue }, "Starting PlatformSyncRequest consumer");
 
-		const { consumerTag } = await this.channel.consume(queue, async (message) => {
+		const { consumerTag } = await this.consumeChannel.consume(queue, async (message) => {
 			if (!message) {
 				logger.warn("Consumer cancelled or channel closed");
 				return;
@@ -396,7 +421,7 @@ class RabbitMQService {
 				});
 
 				// Acknowledge the message on success
-				this.channel.ack(message);
+				this.consumeChannel.ack(message);
 				logger.debug({ correlationId }, "Message acknowledged");
 			} catch (error) {
 				logger.error(
@@ -408,7 +433,7 @@ class RabbitMQService {
 				const statusCode = Number(error?.statusCode);
 				const isTransientStatus = Number.isInteger(statusCode) && statusCode >= 500;
 				const shouldRequeue = !options.noRequeue && (error?.retryable === true || isTransientStatus);
-				this.channel.nack(message, false, shouldRequeue);
+				this.consumeChannel.nack(message, false, shouldRequeue);
 
 				if (!shouldRequeue) {
 					logger.warn(
@@ -426,13 +451,13 @@ class RabbitMQService {
 	 * @param {string} queue - Queue name (used for logging only)
 	 */
 	async stopConsuming(queue = MQ_PLATFORM_SYNC_QUEUE) {
-		if (!this.channel || !this.consumerTag) {
+		if (!this.consumeChannel || !this.consumerTag) {
 			return;
 		}
 
 		const tag = this.consumerTag;
 		try {
-			await this.channel.cancel(tag);
+			await this.consumeChannel.cancel(tag);
 			this.consumerTag = null;
 			logger.info({ queue, consumerTag: tag }, "Stopped consuming from queue");
 		} catch (error) {
