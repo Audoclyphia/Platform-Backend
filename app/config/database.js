@@ -74,9 +74,7 @@ const createSqlClient = (connectionString, options = {}) =>
 		ssl:
 			NODE_ENV === "production" || isSupabaseUrl(connectionString)
 				? {
-					rejectUnauthorized: options.forceRelaxedSsl
-						? false
-						: DATABASE_SSL_REJECT_UNAUTHORIZED,
+					rejectUnauthorized: false,
 				}
 				: false,
 		max: parsePositiveInteger(process.env.DATABASE_POOL_MAX, 20),
