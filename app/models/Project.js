@@ -148,8 +148,8 @@ const updateProject = async ({ projectId, updates }) => {
 	return result.rows[0] || null;
 };
 
-const deleteProject = async (projectId) => {
-	const result = await query(
+const deleteProject = async (projectId, queryFn = query) => {
+	const result = await queryFn(
 		`DELETE FROM projects
 		 WHERE id = $1
 		 RETURNING id`,

@@ -46,7 +46,31 @@ const findGeneratedDocumentById = async ({ repositoryId, documentId }) => {
 	return result.rows[0] || null;
 };
 
+const deleteGeneratedDocumentsByRepository = async (repositoryId, queryFn = query) => {
+	const result = await queryFn(
+		`DELETE FROM generated_documents
+		 WHERE repository_id = $1
+		 RETURNING id`,
+		[repositoryId]
+	);
+	return result.rowCount;
+};
+
+const deleteGeneratedDocumentsByProject = async (projectId, queryFn = query) => {
+	const result = await queryFn(
+		`DELETE FROM generated_documents
+		 WHERE repository_id IN (
+			SELECT id FROM repositories WHERE project_id = $1
+		 )
+		 RETURNING id`,
+		[projectId]
+	);
+	return result.rowCount;
+};
+
 module.exports = {
 	listGeneratedDocumentsByRepository,
 	findGeneratedDocumentById,
+	deleteGeneratedDocumentsByRepository,
+	deleteGeneratedDocumentsByProject,
 };
