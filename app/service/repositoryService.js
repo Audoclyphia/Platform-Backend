@@ -13,6 +13,7 @@ const {
 	disconnectRepositoriesByInstallationId,
 	deleteRepositoriesByInstallationId,
 } = require("../models/Repository");
+const { deleteGeneratedDocumentsByRepository } = require("../models/GeneratedDocument");
 const { findProjectAccess } = require("../models/Project");
 const {
 	findGitHubInstallationById,
@@ -477,10 +478,20 @@ const getRepositoryInProject = async (
 };
 
 const removeRepositoryFromProjectById = async ({ projectId, repositoryId }, queryFn = undefined) => {
-	const removed = await deleteRepositoryFromProject({
-		projectId,
-		repositoryId,
-	}, queryFn);
+	const executeRemoval = async (fn) => {
+		await deleteGeneratedDocumentsByRepository(repositoryId, fn);
+		return deleteRepositoryFromProject({
+			projectId,
+			repositoryId,
+		}, fn);
+	};
+
+	let removed;
+	if (queryFn) {
+		removed = await executeRemoval(queryFn);
+	} else {
+		removed = await withTransaction(executeRemoval);
+	}
 
 	if (!removed) {
 		throw createHttpError("Repository not found in project", 404);

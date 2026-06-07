@@ -1,10 +1,12 @@
 const {
 	deleteInstallationData,
-	syncRepositoriesForIntegration
+	syncRepositoriesForIntegration,
+	removeRepositoryFromProjectById
 } = require("../app/service/repositoryService");
 const db = require("../app/config/database");
 const RepositoryModel = require("../app/models/Repository");
 const GitHubInstallationModel = require("../app/models/GitHubInstallation");
+const GeneratedDocumentModel = require("../app/models/GeneratedDocument");
 
 jest.mock("../app/config/database", () => ({
 	withTransaction: jest.fn(async (cb) => {
@@ -13,12 +15,18 @@ jest.mock("../app/config/database", () => ({
 	}),
 }));
 
+jest.mock("../app/models/GeneratedDocument", () => ({
+	deleteGeneratedDocumentsByRepository: jest.fn(),
+}));
+
 jest.mock("../app/models/Repository", () => ({
 	createRepository: jest.fn(),
 	updateRepository: jest.fn(),
 	findUnassignedRepositoryByInstallationAndGithub: jest.fn(),
 	disconnectRepositoriesByInstallationId: jest.fn(),
 	deleteRepositoryByInstallationAndGithub: jest.fn(),
+	deleteRepositoryFromProject: jest.fn(),
+	findRepositoryInProject: jest.fn(),
 }));
 
 jest.mock("../app/models/GitHubInstallation", () => ({
@@ -205,6 +213,31 @@ describe("repositoryService (Soft Cleanup & ACID)", () => {
 					isSupported: true,
 				})
 			);
+		});
+	});
+
+	describe("removeRepositoryFromProjectById", () => {
+		test("should wrap execution in a transaction, delete generated documents and remove repo from project", async () => {
+			GeneratedDocumentModel.deleteGeneratedDocumentsByRepository.mockResolvedValueOnce(3);
+			RepositoryModel.deleteRepositoryFromProject.mockResolvedValueOnce(true);
+
+			const result = await removeRepositoryFromProjectById({ projectId: "proj-1", repositoryId: "repo-1" });
+
+			expect(db.withTransaction).toHaveBeenCalledTimes(1);
+			expect(GeneratedDocumentModel.deleteGeneratedDocumentsByRepository).toHaveBeenCalledWith("repo-1", expect.any(Function));
+			expect(RepositoryModel.deleteRepositoryFromProject).toHaveBeenCalledWith(
+				{ projectId: "proj-1", repositoryId: "repo-1" },
+				expect.any(Function)
+			);
+			expect(result).toBe(true);
+		});
+
+		test("should throw an error if repo was not found in project (removed returns false)", async () => {
+			GeneratedDocumentModel.deleteGeneratedDocumentsByRepository.mockResolvedValueOnce(0);
+			RepositoryModel.deleteRepositoryFromProject.mockResolvedValueOnce(false);
+
+			await expect(removeRepositoryFromProjectById({ projectId: "proj-1", repositoryId: "repo-wrong" }))
+				.rejects.toThrow("Repository not found in project");
 		});
 	});
 });

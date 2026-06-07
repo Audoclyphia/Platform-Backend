@@ -24,6 +24,7 @@ const {
 	getRepositoryInProject,
 	removeRepositoryFromProjectById,
 } = require("./repositoryService");
+const { deleteGeneratedDocumentsByProject } = require("../models/GeneratedDocument");
 const mqService = require("./mqService");
 
 const OWNER_ROLE = "owner";
@@ -254,7 +255,11 @@ const deleteProject = async ({ projectId, userId }) => {
 		allowedRoles: [OWNER_ROLE],
 	});
 
-	await deleteProjectRecord(projectId);
+	await withTransaction(async (queryFn) => {
+		await deleteGeneratedDocumentsByProject(projectId, queryFn);
+		await deleteProjectRecord(projectId, queryFn);
+	});
+
 	await dispatchProjectDeletedEvent({ project });
 	return true;
 };
