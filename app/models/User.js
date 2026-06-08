@@ -14,11 +14,12 @@ const createUser = async ({ email, displayName, avatarUrl, passwordHash }) => {
 			throw error;
 		}
 
+		// Fallback for databases where the column is named 'password' instead of 'password_hash'
 		const result = await query(
-			`INSERT INTO users (email, display_name, avatar_url)
-			 VALUES ($1, $2, $3)
-			 RETURNING id, email, display_name, avatar_url, created_at, updated_at`,
-			[email, displayName || null, avatarUrl || null]
+			`INSERT INTO users (email, display_name, avatar_url, password)
+			 VALUES ($1, $2, $3, $4)
+			 RETURNING id, email, display_name, avatar_url, created_at, updated_at, password`,
+			[email, displayName || null, avatarUrl || null, passwordHash || null]
 		);
 		return result.rows[0];
 	}
@@ -58,8 +59,9 @@ const findUserAuthByEmail = async (email) => {
 			throw error;
 		}
 
+		// Fallback for databases where the column is named 'password' instead of 'password_hash'
 		const result = await query(
-			`SELECT id, email, display_name, avatar_url, created_at, updated_at
+			`SELECT id, email, display_name, avatar_url, password, created_at, updated_at
 			 FROM users
 			 WHERE email = $1`,
 			[email]
@@ -71,7 +73,7 @@ const findUserAuthByEmail = async (email) => {
 
 		return {
 			...result.rows[0],
-			password_hash: null,
+			password_hash: result.rows[0].password,
 		};
 	}
 };
