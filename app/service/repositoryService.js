@@ -334,6 +334,7 @@ const syncRepositoriesForIntegration = async ({ installationId, repositories, re
 const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = undefined }) => {
 	const normalized = normalizeRepositoryInput(payload);
 	const requestedStatus = payload.status || "pending";
+	const isMain = payload.isMain;
 	const validUserId = isValidUUID(userId) ? userId : null;
 
 	if (normalized.repositoryId) {
@@ -358,6 +359,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 		return updateRepository({
 			repositoryId: normalized.repositoryId,
 			projectId,
+			isMain,
 			queryFn,
 		});
 	}
@@ -390,6 +392,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 				repositoryId: unassignedRepository.id,
 				projectId,
 				status: requestedStatus,
+				isMain,
 				queryFn,
 			});
 		}

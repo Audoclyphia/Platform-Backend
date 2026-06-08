@@ -42,6 +42,7 @@ const normalizeProjectInput = (payload = {}) => ({
 	isPublic: payload.isPublic ?? payload.is_public,
 	publicUrlSlug: payload.publicUrlSlug === "null" || payload.publicUrlSlug === "" ? null : (payload.publicUrlSlug ?? payload.public_url_slug),
 	repositoryIds: Array.isArray(payload.repositoryIds) ? payload.repositoryIds : [],
+	mainRepositoryId: payload.mainRepositoryId ? Number.parseInt(payload.mainRepositoryId, 10) : undefined,
 });
 
 const ensureProjectAccess = async ({ projectId, userId }) => {
@@ -171,9 +172,10 @@ const createProject = async ({ userId, payload }) => {
 
 		const createdRepositories = [];
 		for (const repository of validRepositories) {
+			const isMain = String(normalized.mainRepositoryId) === String(repository.github_repo_id);
 			const repo = await addRepositoryToProject({
 				projectId: createdProject.id,
-				payload: { repositoryId: repository.id },
+				payload: { repositoryId: repository.id, isMain },
 				userId,
 				queryFn: transactionQuery,
 			});
