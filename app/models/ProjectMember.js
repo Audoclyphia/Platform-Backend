@@ -33,7 +33,8 @@ const listProjectMembers = async (projectId) => {
 			pm.added_at,
 			u.display_name,
 			u.avatar_url,
-			u.email
+			u.email,
+			'active' AS status
 		FROM project_members pm
 		INNER JOIN users u ON u.id = pm.user_id
 		WHERE pm.project_id = $1
