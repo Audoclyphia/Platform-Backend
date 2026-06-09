@@ -7,6 +7,7 @@ const {
 	MQ_INTEGRATION_QUEUE,
 	MQ_INDEXING_QUEUE,
 	MQ_PLATFORM_SYNC_QUEUE,
+	MQ_AUDOC_BACKEND_QUEUE,
 	MQ_DEAD_LETTER_QUEUE,
 	MQ_PUBLISH_PERSISTENT,
 	RABBITMQ_CONNECT_RETRIES,
@@ -207,6 +208,7 @@ class RabbitMQService {
 
 								await this.consumeChannel.assertQueue(MQ_INTEGRATION_QUEUE, { durable: true });
 								await this.consumeChannel.assertQueue(MQ_INDEXING_QUEUE, { durable: true });
+								await this.consumeChannel.assertQueue(MQ_AUDOC_BACKEND_QUEUE, { durable: true });
 								await this.consumeChannel.assertQueue(MQ_DEAD_LETTER_QUEUE, { durable: true });
 
 				this.#bindConnectionEvents();
@@ -443,6 +445,78 @@ class RabbitMQService {
 			decodeError.statusCode = 400;
 			throw decodeError;
 		}
+	}
+
+	async consumeBackendQueue(handler, options = {}) {
+		if (typeof handler !== "function") {
+			throw new Error("handler must be a function");
+		}
+
+		await this.connect();
+
+		const { prefetch = 1, queue = MQ_AUDOC_BACKEND_QUEUE } = options;
+
+		// Assert the queue exists
+		await this.consumeChannel.assertQueue(queue, { durable: true });
+
+		// Set prefetch to ensure fair distribution
+		await this.consumeChannel.prefetch(prefetch);
+
+		logger.info({ queue }, "Starting Backend consumer");
+
+		const { consumerTag } = await this.consumeChannel.consume(queue, async (message) => {
+			if (!message) {
+				logger.warn("Consumer cancelled or channel closed");
+				return;
+			}
+
+			const correlationId = message.properties.correlationId || randomUUID();
+			const deliveryTag = message.fields.deliveryTag;
+
+			try {
+				const messageType = message.properties.headers?.["x-message-type"] || "documentation.BackendRequest";
+				const payload = this.decodeProtobufMessage(message.content, messageType);
+
+				logger.info(
+					{
+						correlationId,
+						installationId: payload.installation_id,
+						repositoriesCount: payload.repositories?.length || 0,
+					},
+					"Processing BackendRequest"
+				);
+
+				// Call the handler with the decoded message
+				await handler(payload, {
+					correlationId,
+					deliveryId: message.properties.deliveryId,
+					headers: message.properties.headers,
+				});
+
+				// Acknowledge the message on success
+				this.consumeChannel.ack(message);
+				logger.debug({ correlationId }, "Message acknowledged");
+			} catch (error) {
+				logger.error(
+					{ err: error, correlationId, deliveryTag },
+					"Error processing BackendRequest"
+				);
+
+				// Retry only transient failures. Validation/business errors should not loop forever.
+				const statusCode = Number(error?.statusCode);
+				const isTransientStatus = Number.isInteger(statusCode) && statusCode >= 500;
+				const shouldRequeue = !options.noRequeue && (error?.retryable === true || isTransientStatus);
+				this.consumeChannel.nack(message, false, shouldRequeue);
+
+				if (!shouldRequeue) {
+					logger.warn(
+						{ correlationId, error: error.message },
+						"Message sent to dead letter queue"
+					);
+				}
+			}
+		});
+		this.consumerTag = consumerTag;
 	}
 
 	/**

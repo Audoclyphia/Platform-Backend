@@ -10462,6 +10462,282 @@ $root.documentation = (function() {
         return MultiAgentTask;
     })();
 
+    documentation.RepositoryStateUpdate = (function() {
+
+        /**
+         * Properties of a RepositoryStateUpdate.
+         * @memberof documentation
+         * @interface IRepositoryStateUpdate
+         * @property {string|null} [repo_id] RepositoryStateUpdate repo_id
+         * @property {documentation.RepositoryStateUpdate.State|null} [state] RepositoryStateUpdate state
+         */
+
+        /**
+         * Constructs a new RepositoryStateUpdate.
+         * @memberof documentation
+         * @classdesc Represents a RepositoryStateUpdate.
+         * @implements IRepositoryStateUpdate
+         * @constructor
+         * @param {documentation.IRepositoryStateUpdate=} [properties] Properties to set
+         */
+        function RepositoryStateUpdate(properties) {
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * RepositoryStateUpdate repo_id.
+         * @member {string} repo_id
+         * @memberof documentation.RepositoryStateUpdate
+         * @instance
+         */
+        RepositoryStateUpdate.prototype.repo_id = "";
+
+        /**
+         * RepositoryStateUpdate state.
+         * @member {documentation.RepositoryStateUpdate.State} state
+         * @memberof documentation.RepositoryStateUpdate
+         * @instance
+         */
+        RepositoryStateUpdate.prototype.state = 0;
+
+        /**
+         * Creates a new RepositoryStateUpdate instance using the specified properties.
+         * @function create
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {documentation.IRepositoryStateUpdate=} [properties] Properties to set
+         * @returns {documentation.RepositoryStateUpdate} RepositoryStateUpdate instance
+         */
+        RepositoryStateUpdate.create = function create(properties) {
+            return new RepositoryStateUpdate(properties);
+        };
+
+        /**
+         * Encodes the specified RepositoryStateUpdate message. Does not implicitly {@link documentation.RepositoryStateUpdate.verify|verify} messages.
+         * @function encode
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {documentation.IRepositoryStateUpdate} message RepositoryStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        RepositoryStateUpdate.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.repo_id != null && Object.hasOwnProperty.call(message, "repo_id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.repo_id);
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.state);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified RepositoryStateUpdate message, length delimited. Does not implicitly {@link documentation.RepositoryStateUpdate.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {documentation.IRepositoryStateUpdate} message RepositoryStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        RepositoryStateUpdate.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a RepositoryStateUpdate message from the specified reader or buffer.
+         * @function decode
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {documentation.RepositoryStateUpdate} RepositoryStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        RepositoryStateUpdate.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.documentation.RepositoryStateUpdate();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.repo_id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a RepositoryStateUpdate message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {documentation.RepositoryStateUpdate} RepositoryStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        RepositoryStateUpdate.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a RepositoryStateUpdate message.
+         * @function verify
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        RepositoryStateUpdate.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
+                if (!$util.isString(message.repo_id))
+                    return "repo_id: string expected";
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    break;
+                }
+            return null;
+        };
+
+        /**
+         * Creates a RepositoryStateUpdate message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {documentation.RepositoryStateUpdate} RepositoryStateUpdate
+         */
+        RepositoryStateUpdate.fromObject = function fromObject(object) {
+            if (object instanceof $root.documentation.RepositoryStateUpdate)
+                return object;
+            var message = new $root.documentation.RepositoryStateUpdate();
+            if (object.repo_id != null)
+                message.repo_id = String(object.repo_id);
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "PENDING":
+            case 0:
+                message.state = 0;
+                break;
+            case "INDEXING":
+            case 1:
+                message.state = 1;
+                break;
+            case "GENERATING":
+            case 2:
+                message.state = 2;
+                break;
+            case "INDEXED":
+            case 3:
+                message.state = 3;
+                break;
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a RepositoryStateUpdate message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {documentation.RepositoryStateUpdate} message RepositoryStateUpdate
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        RepositoryStateUpdate.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.defaults) {
+                object.repo_id = "";
+                object.state = options.enums === String ? "PENDING" : 0;
+            }
+            if (message.repo_id != null && message.hasOwnProperty("repo_id"))
+                object.repo_id = message.repo_id;
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.documentation.RepositoryStateUpdate.State[message.state] === undefined ? message.state : $root.documentation.RepositoryStateUpdate.State[message.state] : message.state;
+            return object;
+        };
+
+        /**
+         * Converts this RepositoryStateUpdate to JSON.
+         * @function toJSON
+         * @memberof documentation.RepositoryStateUpdate
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        RepositoryStateUpdate.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for RepositoryStateUpdate
+         * @function getTypeUrl
+         * @memberof documentation.RepositoryStateUpdate
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        RepositoryStateUpdate.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/documentation.RepositoryStateUpdate";
+        };
+
+        /**
+         * State enum.
+         * @name documentation.RepositoryStateUpdate.State
+         * @enum {number}
+         * @property {number} PENDING=0 PENDING value
+         * @property {number} INDEXING=1 INDEXING value
+         * @property {number} GENERATING=2 GENERATING value
+         * @property {number} INDEXED=3 INDEXED value
+         */
+        RepositoryStateUpdate.State = (function() {
+            var valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "PENDING"] = 0;
+            values[valuesById[1] = "INDEXING"] = 1;
+            values[valuesById[2] = "GENERATING"] = 2;
+            values[valuesById[3] = "INDEXED"] = 3;
+            return values;
+        })();
+
+        return RepositoryStateUpdate;
+    })();
+
     documentation.TaskResult = (function() {
 
         /**
