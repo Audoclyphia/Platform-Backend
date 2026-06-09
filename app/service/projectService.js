@@ -15,7 +15,17 @@ const {
 	updateProjectMemberRole,
 	removeProjectMember,
 } = require("../models/ProjectMember");
-const { findUserByEmail } = require("../models/User");
+const { findUserByEmail, findUserById } = require("../models/User");
+const {
+	findProjectInvitationsByProject,
+	createProjectInvitation,
+	deleteInvitation,
+	deleteInvitationByEmailAndProject,
+	findInvitationByToken,
+} = require("../models/ProjectInvitation");
+const { createNotification } = require("../models/Notifications");
+const { sendProjectInvitationEmail, sendExistingUserInvitationEmail } = require("./emailService");
+const { v4: uuidv4 } = require("uuid");
 const { findUnassignedRepositoriesByGithubRepoIdsForUser } = require("../models/Repository");
 const {
 	normalizeRepositoryInput,
@@ -28,7 +38,7 @@ const { deleteGeneratedDocumentsByProject } = require("../models/GeneratedDocume
 const mqService = require("./mqService");
 
 const OWNER_ROLE = "owner";
-const MANAGER_ROLES = new Set(["owner", "admin"]);
+const MANAGER_ROLES = new Set(["owner"]);
 
 const createHttpError = (message, statusCode) => {
 	const error = new Error(message);
@@ -202,13 +212,27 @@ const getProjects = async (userId) => {
 
 const getProjectDetails = async ({ projectId, userId }) => {
 	const project = await ensureProjectAccess({ projectId, userId });
-	const [repositories, members] = await Promise.all([
+	const [repositories, members, pendingInvitations] = await Promise.all([
 		getRepositoriesByProject({
 			projectId: project.id,
 			userId,
 		}),
 		listProjectMembers(project.id),
+		findProjectInvitationsByProject(project.id),
 	]);
+
+	// Map pending invitations to match the member shape
+	const pendingMembers = pendingInvitations.map((inv) => ({
+		user_id: inv.email, // use email as a temporary identifier
+		project_id: inv.project_id,
+		role: inv.role,
+		email: inv.email,
+		display_name: null,
+		avatar_url: null,
+		status: "invited",
+		invitation_id: inv.id,
+		expires_at: inv.expires_at,
+	}));
 
 	return {
 		id: project.id,
@@ -220,7 +244,7 @@ const getProjectDetails = async ({ projectId, userId }) => {
 		created_at: project.created_at,
 		updated_at: project.updated_at,
 		repositories,
-		members,
+		members: [...members, ...pendingMembers],
 	};
 };
 
@@ -309,7 +333,24 @@ const deleteProjectRepository = async ({ projectId, userId, repositoryId }) => {
 
 const getProjectMembers = async ({ projectId, userId }) => {
 	await ensureProjectAccess({ projectId, userId });
-	return listProjectMembers(projectId);
+	const [members, pendingInvitations] = await Promise.all([
+		listProjectMembers(projectId),
+		findProjectInvitationsByProject(projectId),
+	]);
+
+	const pendingMembers = pendingInvitations.map((inv) => ({
+		user_id: inv.email,
+		project_id: inv.project_id,
+		role: inv.role,
+		email: inv.email,
+		display_name: null,
+		avatar_url: null,
+		status: "invited",
+		invitation_id: inv.id,
+		expires_at: inv.expires_at,
+	}));
+
+	return [...members, ...pendingMembers];
 };
 
 const addMemberToProject = async ({ projectId, userId, payload }) => {
@@ -322,22 +363,112 @@ const addMemberToProject = async ({ projectId, userId, payload }) => {
 	const normalizedEmail = payload.email.trim().toLowerCase();
 	const role = payload.role || "member";
 	const invitedUser = await findUserByEmail(normalizedEmail);
+	const inviter = await findUserById(userId);
+	const project = await findProjectById(projectId);
 
-	if (!invitedUser) {
-		throw createHttpError("User with provided email was not found", 404);
-	}
+	const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
 
-	const member = await addProjectMember({
+	// Always create a tokenized invitation — unified flow for registered and unregistered users
+	const token = uuidv4();
+	const expiresAt = new Date();
+	expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiration
+
+	await createProjectInvitation({
 		projectId,
-		userId: invitedUser.id,
+		email: normalizedEmail,
 		role,
+		token,
+		expiresAt,
 	});
 
+	const inviteLink = `${FRONTEND_URL}/invite/${token}`;
+
+	if (invitedUser) {
+		// Registered user: create in-app notification with token embedded, and send email
+		await createNotification({
+			userId: invitedUser.id,
+			type: "PROJECT_INVITE",
+			data: {
+				projectId: project.id,
+				projectName: project.name,
+				role,
+				inviterName: inviter.display_name,
+				inviteLink,
+				token,
+			},
+		});
+		await sendExistingUserInvitationEmail(normalizedEmail, inviter.display_name, project.name, role, inviteLink);
+	} else {
+		// Unregistered user: send invitation email with sign-up link
+		await sendProjectInvitationEmail(normalizedEmail, inviter.display_name, project.name, role, inviteLink);
+	}
+
 	return {
-		...member,
-		display_name: invitedUser.display_name,
-		avatar_url: invitedUser.avatar_url,
-		email: invitedUser.email,
+		user_id: normalizedEmail,
+		project_id: projectId,
+		role,
+		email: normalizedEmail,
+		display_name: invitedUser ? invitedUser.display_name : null,
+		avatar_url: invitedUser ? invitedUser.avatar_url : null,
+		status: "invited",
+	};
+};
+
+const acceptProjectInvitation = async ({ token, userId }) => {
+	const user = await findUserById(userId);
+
+	if (!user) {
+		throw createHttpError("User not found", 404);
+	}
+
+	const invitation = await findInvitationByToken(token);
+
+	if (!invitation) {
+		throw createHttpError("Invalid or expired invitation token", 400);
+	}
+
+	if (new Date() > new Date(invitation.expires_at)) {
+		await deleteInvitation(invitation.id);
+		throw createHttpError("Invitation has expired", 400);
+	}
+
+	if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+		throw createHttpError("This invitation is not for your email address", 403);
+	}
+
+	// Add member to project
+	const member = await addProjectMember({
+		projectId: invitation.project_id,
+		userId: user.id,
+		role: invitation.role,
+	});
+
+	// Delete the invitation since it's accepted
+	await deleteInvitation(invitation.id);
+
+	return { ...member, project_id: invitation.project_id };
+};
+
+const getProjectInvitationDetails = async (token) => {
+	const invitation = await findInvitationByToken(token);
+
+	if (!invitation) {
+		throw createHttpError("Invalid or expired invitation token", 404);
+	}
+
+	if (new Date() > new Date(invitation.expires_at)) {
+		throw createHttpError("Invitation has expired", 400);
+	}
+
+	const project = await findProjectById(invitation.project_id);
+
+	return {
+		email: invitation.email,
+		role: invitation.role,
+		project: {
+			id: project.id,
+			name: project.name,
+		},
 	};
 };
 
@@ -376,6 +507,15 @@ const removeMemberFromProject = async ({ projectId, userId, memberUserId }) => {
 		userId,
 		allowedRoles: [OWNER_ROLE],
 	});
+
+	// If memberUserId looks like an email, it's a pending invitation cancel
+	if (memberUserId.includes("@")) {
+		const deleted = await deleteInvitationByEmailAndProject(memberUserId, projectId);
+		if (!deleted) {
+			throw createHttpError("Pending invitation not found", 404);
+		}
+		return true;
+	}
 
 	if (memberUserId === project.owner_id) {
 		throw createHttpError("Project owner cannot be removed", 400);
@@ -424,4 +564,6 @@ module.exports = {
 	removeMemberFromProject,
 	getProjectRepositoryOrThrow,
 	getProjectById,
+    acceptProjectInvitation,
+    getProjectInvitationDetails,
 };
