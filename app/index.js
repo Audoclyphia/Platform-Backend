@@ -7,6 +7,7 @@ const { validateRequiredEnv } = require("./config/oauth");
 const { connectDatabase } = require("./config/database");
 const logger = require("./utils/logger");
 const { startPlatformSyncConsumer } = require("./consumers/platformSyncConsumer");
+const { startBackendQueueConsumer } = require("./consumers/backendQueueConsumer");
 const webSocketService = require("./service/webSocketService");
 
 const start = async () => {
@@ -31,8 +32,19 @@ const start = async () => {
         { err: error },
         "Failed to start platform sync consumer (non-fatal, but sync requests won't be processed)"
       );
-      // Don't exit on consumer startup failure - the server can still run
-      // The consumer can be restarted or configured later
+    }
+
+    // Start the backend queue consumer for repository state updates
+    // This listens for RepositoryStateUpdate messages from the indexing pipeline
+    // and multi-agent system (pending → indexing → generating → indexed)
+    try {
+      await startBackendQueueConsumer();
+      logger.info("Backend queue consumer started");
+    } catch (error) {
+      logger.warn(
+        { err: error },
+        "Failed to start backend queue consumer (non-fatal, but repository state updates won't be processed)"
+      );
     }
   } catch (error) {
     logger.error({ err: error }, "Failed to start server");

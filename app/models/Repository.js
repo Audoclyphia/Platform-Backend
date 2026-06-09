@@ -160,6 +160,19 @@ const findRepositoryById = async (repositoryId, queryFn = query) => {
 	return result.rows[0] || null;
 };
 
+const findRepositoryByFullName = async (fullName, queryFn = query) => {
+	const result = await queryFn(
+		`SELECT ${REPOSITORY_COLUMNS}
+		 FROM repositories
+		 WHERE full_name = $1
+		 ORDER BY updated_at DESC
+		 LIMIT 1`,
+		[fullName]
+	);
+
+	return result.rows[0] || null;
+};
+
 const findUnassignedRepositoriesByGithubRepoIdsForUser = async ({ githubRepoIds, userId }, queryFn = query) => {
 	if (!githubRepoIds || githubRepoIds.length === 0) return [];
 	
@@ -338,6 +351,7 @@ module.exports = {
 	updateRepository,
 	listRepositoriesByProjectId,
 	findRepositoryById,
+	findRepositoryByFullName,
 	findRepositoryByIdForUser,
 	findUnassignedRepositoriesByGithubRepoIdsForUser,
 	findUnassignedRepositoryByInstallationAndGithub,

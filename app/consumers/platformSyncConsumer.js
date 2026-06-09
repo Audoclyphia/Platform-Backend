@@ -196,12 +196,12 @@ async function publishSyncAcknowledgment(ackPayload, options = {}) {
 
 	// Ensure the channel is connected and the queue exists before publishing
 	await mqService.connect();
-	await mqService.channel.assertQueue(responseQueue, { durable: true });
+	await mqService.publishChannel.assertQueue(responseQueue, { durable: true });
 
 	// Create a simple JSON response (not protobuf for simplicity)
 	const messageBuffer = Buffer.from(JSON.stringify(ackPayload));
 
-	const isQueued = mqService.channel.sendToQueue(
+	const isQueued = mqService.publishChannel.sendToQueue(
 		responseQueue,
 		messageBuffer,
 		{
