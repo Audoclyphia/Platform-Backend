@@ -1,7 +1,7 @@
 const { query } = require("../config/database");
 
 const REPOSITORY_COLUMNS =
-	"repositories.id, repositories.project_id, repositories.installation_id, repositories.github_repo_id, repositories.full_name, repositories.default_branch, repositories.is_private, repositories.is_supported, repositories.status, repositories.last_synced_at, repositories.created_at, repositories.updated_at";
+	"repositories.id, repositories.project_id, repositories.installation_id, repositories.github_repo_id, repositories.full_name, repositories.default_branch, repositories.is_private, repositories.is_supported, repositories.is_main, repositories.status, repositories.last_synced_at, repositories.created_at, repositories.updated_at";
 
 const createRepository = async ({
 	projectId,
@@ -11,6 +11,7 @@ const createRepository = async ({
 	defaultBranch,
 	isPrivate,
 	isSupported,
+	isMain,
 	status,
 	queryFn = query,
 }) => {
@@ -23,9 +24,10 @@ const createRepository = async ({
 			default_branch,
 			is_private,
 			is_supported,
+			is_main,
 			status
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING ${REPOSITORY_COLUMNS}`,
 		[
 			projectId || null,
@@ -35,6 +37,7 @@ const createRepository = async ({
 			defaultBranch || "main",
 			isPrivate ?? true,
 			isSupported ?? false,
+			isMain ?? false,
 			status || "pending",
 		]
 	);
@@ -50,6 +53,7 @@ const updateRepository = async ({
 	defaultBranch,
 	isPrivate,
 	isSupported,
+	isMain,
 	status,
 	lastSyncedAt,
 	queryFn = query,
@@ -95,6 +99,12 @@ const updateRepository = async ({
 	if (isSupported !== undefined) {
 		setClauses.push(`is_supported = $${paramIndex}`);
 		values.push(isSupported);
+		paramIndex += 1;
+	}
+
+	if (isMain !== undefined) {
+		setClauses.push(`is_main = $${paramIndex}`);
+		values.push(isMain);
 		paramIndex += 1;
 	}
 
@@ -145,6 +155,19 @@ const findRepositoryById = async (repositoryId, queryFn = query) => {
 		 FROM repositories
 		 WHERE id = $1`,
 		[repositoryId]
+	);
+
+	return result.rows[0] || null;
+};
+
+const findRepositoryByFullName = async (fullName, queryFn = query) => {
+	const result = await queryFn(
+		`SELECT ${REPOSITORY_COLUMNS}
+		 FROM repositories
+		 WHERE full_name = $1
+		 ORDER BY updated_at DESC
+		 LIMIT 1`,
+		[fullName]
 	);
 
 	return result.rows[0] || null;
@@ -328,6 +351,7 @@ module.exports = {
 	updateRepository,
 	listRepositoriesByProjectId,
 	findRepositoryById,
+	findRepositoryByFullName,
 	findRepositoryByIdForUser,
 	findUnassignedRepositoriesByGithubRepoIdsForUser,
 	findUnassignedRepositoryByInstallationAndGithub,

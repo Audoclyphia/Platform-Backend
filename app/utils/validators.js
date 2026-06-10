@@ -222,6 +222,17 @@ const validateCreateProjectPayload = (body = {}) => {
 		}
 	}
 
+	const mainRepositoryId = body.mainRepositoryId;
+
+	console.log(`main repo id ${mainRepositoryId}`)
+	if (mainRepositoryId !== undefined && !isIntegerLike(mainRepositoryId)) {
+		errors.push("mainRepositoryId must be an integer when provided");
+	}
+
+	if (mainRepositoryId !== undefined && !repositoryIds.some(id => String(id) === String(mainRepositoryId))) {
+		errors.push("mainRepositoryId must be one of the repositoryIds when provided");
+	}
+
 	console.log(`errors ${errors}`)
 
 	return {

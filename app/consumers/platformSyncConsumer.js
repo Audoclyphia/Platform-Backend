@@ -121,6 +121,53 @@ async function handlePlatformSync(payload, context) {
 }
 
 /**
+ * Publish a sync acknowledgment back to the GitHub Integration Service
+ * This allows bidirectional communication for debugging and tracking
+ *
+ * @param {Object} ackPayload - Acknowledgment data
+ * @param {Object} options - Publish options
+ */
+async function publishSyncAcknowledgment(ackPayload, options = {}) {
+	const responseQueue = "github-integration.sync.ack";
+
+	// Ensure the channel is connected and the queue exists before publishing
+	await mqService.connect();
+	await mqService.publishChannel.assertQueue(responseQueue, { durable: true });
+
+	// Create a simple JSON response (not protobuf for simplicity)
+	const messageBuffer = Buffer.from(JSON.stringify(ackPayload));
+
+	const isQueued = mqService.publishChannel.sendToQueue(
+		responseQueue,
+		messageBuffer,
+		{
+			persistent: true,
+			headers: {
+				"x-message-type": "sync.acknowledgment",
+				"x-service": "platform-backend",
+			},
+			contentType: "application/json",
+			timestamp: Date.now(),
+			...(options.correlationId ? { correlationId: options.correlationId } : {}),
+		}
+	);
+
+	if (!isQueued) {
+		const error = new Error("RabbitMQ backpressure: failed to enqueue sync acknowledgment");
+		error.statusCode = 503;
+		throw error;
+	}
+
+	logger.debug(
+		{
+			queue: responseQueue,
+			installationId: ackPayload.installation_id,
+		},
+		"Sync acknowledgment published"
+	);
+}
+
+/**
  * Initialize and start the PlatformSync consumer
  * This should be called during application startup
  *

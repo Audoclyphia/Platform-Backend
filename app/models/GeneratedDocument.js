@@ -1,7 +1,7 @@
 const { query } = require("../config/database");
 
 const GENERATED_DOCUMENT_COLUMNS =
-	"id, repository_id, doc_type, output_format, file_path, commit_sha, content_hash, storage_url, generation_started_at, generation_completed_at, generated_at";
+	"id, repository_id, doc_type, output_format, file_path, commit_sha, content_hash, storage_url, generation_started_at, generation_completed_at, generated_at, content";
 
 const listGeneratedDocumentsByRepository = async ({
 	repositoryId,

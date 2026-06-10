@@ -3,6 +3,7 @@ const {
 	updateRepository,
 	listRepositoriesByProjectId,
 	findRepositoryById,
+	findRepositoryByFullName,
 	findRepositoryByIdForUser,
 	findUnassignedRepositoryByInstallationAndGithub,
 	findUnassignedRepositoryByInstallationAndGithubForUser,
@@ -251,6 +252,66 @@ const createRepository = async ({ payload, queryFn }) => {
 	return createOrUpdateUnassignedRepository({ payload, queryFn });
 };
 
+const VALID_STATUS_TRANSITIONS = {
+	pending: ["indexing"],
+	indexing: ["generating"],
+	generating: ["indexed"],
+	// allow re-entry from any state back to pending (e.g. on uninstall / reset)
+	indexed: [],
+	uninstalled: [],
+};
+
+const VALID_STATUSES = new Set(Object.keys(VALID_STATUS_TRANSITIONS));
+
+/**
+ * Update a repository's status, enforcing valid state transitions.
+ * Called by the backend queue consumer when indexing/multi-agent phases report progress.
+ *
+ * `repoId` may be either a platform UUID or a GitHub full_name ("owner/repo")
+ * depending on what the publishing service has available at that point.
+ *
+ * @param {{ repoId: string, status: string }} params
+ * @returns {Promise<Object>} Updated repository row
+ */
+const updateRepositoryStatus = async ({ repoId, status }) => {
+	if (!repoId) {
+		throw createHttpError("repoId is required", 400);
+	}
+
+	if (!VALID_STATUSES.has(status)) {
+		throw createHttpError(
+			`Invalid status '${status}'. Must be one of: ${[...VALID_STATUSES].join(", ")}`,
+			400
+		);
+	}
+
+	// Accept either a UUID (platform id) or a full_name string ("owner/repo")
+	const existing = isValidUUID(repoId)
+		? await findRepositoryById(repoId)
+		: await findRepositoryByFullName(repoId);
+
+	if (!existing) {
+		throw createHttpError(`Repository not found for identifier: ${repoId}`, 404);
+	}
+
+	const currentStatus = existing.status;
+	const allowedNext = VALID_STATUS_TRANSITIONS[currentStatus] ?? [];
+
+	if (!allowedNext.includes(status)) {
+		throw createHttpError(
+			`Invalid transition: '${currentStatus}' → '${status}'. Allowed from '${currentStatus}': [${allowedNext.join(", ") || "none"}]`,
+			409
+		);
+	}
+
+	logger.info(
+		{ repoId: existing.id, fullName: existing.full_name, currentStatus, newStatus: status },
+		"[updateRepositoryStatus] Transitioning repository status"
+	);
+
+	return updateRepository({ repositoryId: existing.id, status });
+};
+
 const syncRepositoriesForIntegration = async ({ installationId, repositories, removedRepositoryIds = [], userId, queryFn = undefined }) => {
 	if (!Array.isArray(repositories) || (repositories.length === 0 && removedRepositoryIds.length === 0)) {
 		throw createHttpError("repositories or removedRepositoryIds must be non-empty arrays", 400);
@@ -334,6 +395,7 @@ const syncRepositoriesForIntegration = async ({ installationId, repositories, re
 const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = undefined }) => {
 	const normalized = normalizeRepositoryInput(payload);
 	const requestedStatus = payload.status || "pending";
+	const isMain = payload.isMain;
 	const validUserId = isValidUUID(userId) ? userId : null;
 
 	if (normalized.repositoryId) {
@@ -358,6 +420,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 		return updateRepository({
 			repositoryId: normalized.repositoryId,
 			projectId,
+			isMain,
 			queryFn,
 		});
 	}
@@ -390,6 +453,7 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 				repositoryId: unassignedRepository.id,
 				projectId,
 				status: requestedStatus,
+				isMain,
 				queryFn,
 			});
 		}
@@ -547,4 +611,5 @@ module.exports = {
 	getRepositoryInProject,
 	removeRepositoryFromProjectById,
 	deleteInstallationData,
+	updateRepositoryStatus,
 };
