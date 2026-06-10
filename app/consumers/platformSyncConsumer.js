@@ -62,25 +62,6 @@ async function handlePlatformSync(payload, context) {
 				"[PlatformSync] Installation data suspended successfully"
 			);
 
-			// Acknowledge the deletion to keep tracking consistent
-			try {
-				await publishSyncAcknowledgment(
-					{
-						installation_id,
-						delivery_id,
-						status: "SUCCESS",
-						synced_repositories: [],
-						message: "Installation deleted successfully",
-					},
-					{ correlationId }
-				);
-			} catch (ackError) {
-				logger.warn(
-					{ correlationId, err: ackError },
-					"Failed to publish sync acknowledgment for installation deletion"
-				);
-			}
-
 			return result;
 		}
 
@@ -123,31 +104,6 @@ async function handlePlatformSync(payload, context) {
 			"Successfully synced repositories from GitHub Integration Service"
 		);
 
-		// Optional: Publish success response back to integration service
-		// This helps the integration service track sync completion
-		try {
-			await publishSyncAcknowledgment(
-				{
-					installation_id,
-					delivery_id,
-					status: "SUCCESS",
-					synced_repositories: results.map((r) => ({
-						repository_id: r.id,
-						github_repo_id: r.github_repo_id,
-						full_name: r.full_name,
-					})),
-				},
-				{
-					correlationId,
-				}
-			);
-		} catch (ackError) {
-			logger.warn(
-				{ correlationId, err: ackError },
-				"Failed to publish sync acknowledgment (non-fatal)"
-			);
-		}
-
 		return results;
 	} catch (error) {
 		logger.error(
@@ -158,26 +114,6 @@ async function handlePlatformSync(payload, context) {
 			},
 			"Error handling PlatformSyncRequest"
 		);
-
-		// Try to send error response to integration service
-		try {
-			await publishSyncAcknowledgment(
-				{
-					installation_id,
-					delivery_id,
-					status: "FAILED",
-					error_message: error.message,
-				},
-				{
-					correlationId,
-				}
-			);
-		} catch (ackError) {
-			logger.warn(
-				{ correlationId, err: ackError },
-				"Failed to publish sync error acknowledgment"
-			);
-		}
 
 		// Re-throw so the consumer knows this message failed
 		throw error;
@@ -271,5 +207,4 @@ async function startPlatformSyncConsumer(options = {}) {
 module.exports = {
 	handlePlatformSync,
 	startPlatformSyncConsumer,
-	publishSyncAcknowledgment,
 };
