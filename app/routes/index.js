@@ -6,6 +6,7 @@ const repositoryRoutes = require("./repository.routes");
 const githubRoutes = require("./github.routes");
 const internalRoutes = require("./internal.routes");
 const invitationRoutes = require("./invitation.routes");
+const notificationRoutes = require("./notification.routes");
 
 const router = express.Router();
 
@@ -23,5 +24,6 @@ router.use("/repositories", repositoryRoutes);
 router.use("/github", githubRoutes);
 router.use("/internal", internalRoutes);
 router.use("/invitations", invitationRoutes);
+router.use("/notifications", notificationRoutes);
 
 module.exports = router;
