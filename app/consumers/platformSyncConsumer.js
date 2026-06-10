@@ -62,25 +62,6 @@ async function handlePlatformSync(payload, context) {
 				"[PlatformSync] Installation data suspended successfully"
 			);
 
-			// Acknowledge the deletion to keep tracking consistent
-			try {
-				await publishSyncAcknowledgment(
-					{
-						installation_id,
-						delivery_id,
-						status: "SUCCESS",
-						synced_repositories: [],
-						message: "Installation deleted successfully",
-					},
-					{ correlationId }
-				);
-			} catch (ackError) {
-				logger.warn(
-					{ correlationId, err: ackError },
-					"Failed to publish sync acknowledgment for installation deletion"
-				);
-			}
-
 			return result;
 		}
 
@@ -123,31 +104,6 @@ async function handlePlatformSync(payload, context) {
 			"Successfully synced repositories from GitHub Integration Service"
 		);
 
-		// Optional: Publish success response back to integration service
-		// This helps the integration service track sync completion
-		try {
-			await publishSyncAcknowledgment(
-				{
-					installation_id,
-					delivery_id,
-					status: "SUCCESS",
-					synced_repositories: results.map((r) => ({
-						repository_id: r.id,
-						github_repo_id: r.github_repo_id,
-						full_name: r.full_name,
-					})),
-				},
-				{
-					correlationId,
-				}
-			);
-		} catch (ackError) {
-			logger.warn(
-				{ correlationId, err: ackError },
-				"Failed to publish sync acknowledgment (non-fatal)"
-			);
-		}
-
 		return results;
 	} catch (error) {
 		logger.error(
@@ -159,76 +115,9 @@ async function handlePlatformSync(payload, context) {
 			"Error handling PlatformSyncRequest"
 		);
 
-		// Try to send error response to integration service
-		try {
-			await publishSyncAcknowledgment(
-				{
-					installation_id,
-					delivery_id,
-					status: "FAILED",
-					error_message: error.message,
-				},
-				{
-					correlationId,
-				}
-			);
-		} catch (ackError) {
-			logger.warn(
-				{ correlationId, err: ackError },
-				"Failed to publish sync error acknowledgment"
-			);
-		}
-
 		// Re-throw so the consumer knows this message failed
 		throw error;
 	}
-}
-
-/**
- * Publish a sync acknowledgment back to the GitHub Integration Service
- * This allows bidirectional communication for debugging and tracking
- *
- * @param {Object} ackPayload - Acknowledgment data
- * @param {Object} options - Publish options
- */
-async function publishSyncAcknowledgment(ackPayload, options = {}) {
-	const responseQueue = "github-integration.sync.ack";
-
-	// Ensure the channel is connected and the queue exists before publishing
-	await mqService.connect();
-	await mqService.channel.assertQueue(responseQueue, { durable: true });
-
-	// Create a simple JSON response (not protobuf for simplicity)
-	const messageBuffer = Buffer.from(JSON.stringify(ackPayload));
-
-	const isQueued = mqService.channel.sendToQueue(
-		responseQueue,
-		messageBuffer,
-		{
-			persistent: true,
-			headers: {
-				"x-message-type": "sync.acknowledgment",
-				"x-service": "platform-backend",
-			},
-			contentType: "application/json",
-			timestamp: Date.now(),
-			...(options.correlationId ? { correlationId: options.correlationId } : {}),
-		}
-	);
-
-	if (!isQueued) {
-		const error = new Error("RabbitMQ backpressure: failed to enqueue sync acknowledgment");
-		error.statusCode = 503;
-		throw error;
-	}
-
-	logger.debug(
-		{
-			queue: responseQueue,
-			installationId: ackPayload.installation_id,
-		},
-		"Sync acknowledgment published"
-	);
 }
 
 /**
@@ -271,5 +160,4 @@ async function startPlatformSyncConsumer(options = {}) {
 module.exports = {
 	handlePlatformSync,
 	startPlatformSyncConsumer,
-	publishSyncAcknowledgment,
 };

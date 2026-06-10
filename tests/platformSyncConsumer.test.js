@@ -49,17 +49,6 @@ describe("platformSyncConsumer", () => {
 		// Verifications
 		expect(repositoryService.deleteInstallationData).toHaveBeenCalledWith({ installationId: "inst-999" });
 		expect(repositoryService.syncRepositoriesForIntegration).not.toHaveBeenCalled();
-		
-		// Verifying the acknowledgment
-		expect(mqService.channel.sendToQueue).toHaveBeenCalledTimes(1);
-		const callArgs = mqService.channel.sendToQueue.mock.calls[0];
-		expect(callArgs[0]).toBe("github-integration.sync.ack");
-		
-		// Verify acknowledgment payload
-		const sentPayload = JSON.parse(callArgs[1].toString());
-		expect(sentPayload.status).toBe("SUCCESS");
-		expect(sentPayload.installation_id).toBe("inst-999");
-		expect(sentPayload.message).toBe("Installation deleted successfully");
 
 		expect(result).toEqual({ deletedRepositories: 2, installationDeleted: true });
 	});
