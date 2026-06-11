@@ -33,6 +33,7 @@ const {
 	getRepositoriesByProject,
 	getRepositoryInProject,
 	removeRepositoryFromProjectById,
+	unlinkRepositoriesFromProject
 } = require("./repositoryService");
 const { deleteGeneratedDocumentsByProject } = require("../models/GeneratedDocument");
 const mqService = require("./mqService");
@@ -282,8 +283,26 @@ const deleteProject = async ({ projectId, userId }) => {
 	});
 
 	await withTransaction(async (queryFn) => {
-		await deleteGeneratedDocumentsByProject(projectId, queryFn);
+		// Delete generated documents (documentation configs are deleted via unlinkRepositoriesFromProject)
+		const deletedDocuments = await deleteGeneratedDocumentsByProject(projectId, queryFn);
+		logger.info(
+			{ projectId, deletedDocuments },
+			"[deleteProject] Deleted generated documents"
+		);
+
+		// Unlink repositories from project (this also deletes documentation configs)
+		await unlinkRepositoriesFromProject(projectId, queryFn);
+		logger.info(
+			{ projectId },
+			"[deleteProject] Unlinked repositories from project"
+		);
+
+		// Delete the project record (project invitations are auto-deleted via CASCADE)
 		await deleteProjectRecord(projectId, queryFn);
+		logger.info(
+			{ projectId },
+			"[deleteProject] Deleted project record"
+		);
 	});
 
 	await dispatchProjectDeletedEvent({ project });

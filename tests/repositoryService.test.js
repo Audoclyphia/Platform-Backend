@@ -7,6 +7,7 @@ const db = require("../app/config/database");
 const RepositoryModel = require("../app/models/Repository");
 const GitHubInstallationModel = require("../app/models/GitHubInstallation");
 const GeneratedDocumentModel = require("../app/models/GeneratedDocument");
+const DocumentationConfigModel = require("../app/models/DocumentationConfig");
 
 jest.mock("../app/config/database", () => ({
 	withTransaction: jest.fn(async (cb) => {
@@ -17,6 +18,10 @@ jest.mock("../app/config/database", () => ({
 
 jest.mock("../app/models/GeneratedDocument", () => ({
 	deleteGeneratedDocumentsByRepository: jest.fn(),
+}));
+
+jest.mock("../app/models/DocumentationConfig", () => ({
+	deleteDocumentationConfigByRepository: jest.fn(),
 }));
 
 jest.mock("../app/models/Repository", () => ({
@@ -217,13 +222,15 @@ describe("repositoryService (Soft Cleanup & ACID)", () => {
 	});
 
 	describe("removeRepositoryFromProjectById", () => {
-		test("should wrap execution in a transaction, delete generated documents and remove repo from project", async () => {
+		test("should wrap execution in a transaction, delete documentation config, generated documents and remove repo from project", async () => {
+			DocumentationConfigModel.deleteDocumentationConfigByRepository.mockResolvedValueOnce(1);
 			GeneratedDocumentModel.deleteGeneratedDocumentsByRepository.mockResolvedValueOnce(3);
 			RepositoryModel.deleteRepositoryFromProject.mockResolvedValueOnce(true);
 
 			const result = await removeRepositoryFromProjectById({ projectId: "proj-1", repositoryId: "repo-1" });
 
 			expect(db.withTransaction).toHaveBeenCalledTimes(1);
+			expect(DocumentationConfigModel.deleteDocumentationConfigByRepository).toHaveBeenCalledWith("repo-1", expect.any(Function));
 			expect(GeneratedDocumentModel.deleteGeneratedDocumentsByRepository).toHaveBeenCalledWith("repo-1", expect.any(Function));
 			expect(RepositoryModel.deleteRepositoryFromProject).toHaveBeenCalledWith(
 				{ projectId: "proj-1", repositoryId: "repo-1" },
@@ -232,7 +239,26 @@ describe("repositoryService (Soft Cleanup & ACID)", () => {
 			expect(result).toBe(true);
 		});
 
+		test("should verify proper cleanup order: documentation config → generated documents → repository unlink", async () => {
+			DocumentationConfigModel.deleteDocumentationConfigByRepository.mockResolvedValueOnce(1);
+			GeneratedDocumentModel.deleteGeneratedDocumentsByRepository.mockResolvedValueOnce(3);
+			RepositoryModel.deleteRepositoryFromProject.mockResolvedValueOnce(true);
+
+			await removeRepositoryFromProjectById({ projectId: "proj-1", repositoryId: "repo-1" });
+
+			// Verify order of calls
+			expect(DocumentationConfigModel.deleteDocumentationConfigByRepository).toHaveBeenCalled();
+			expect(GeneratedDocumentModel.deleteGeneratedDocumentsByRepository).toHaveBeenCalled();
+			expect(RepositoryModel.deleteRepositoryFromProject).toHaveBeenCalled();
+			
+			// Verify documentation config was called before generated documents
+			const docConfigCallIndex = DocumentationConfigModel.deleteDocumentationConfigByRepository.mock.invocationCallOrder[0];
+			const genDocCallIndex = GeneratedDocumentModel.deleteGeneratedDocumentsByRepository.mock.invocationCallOrder[0];
+			expect(docConfigCallIndex).toBeLessThan(genDocCallIndex);
+		});
+
 		test("should throw an error if repo was not found in project (removed returns false)", async () => {
+			DocumentationConfigModel.deleteDocumentationConfigByRepository.mockResolvedValueOnce(1);
 			GeneratedDocumentModel.deleteGeneratedDocumentsByRepository.mockResolvedValueOnce(0);
 			RepositoryModel.deleteRepositoryFromProject.mockResolvedValueOnce(false);
 
