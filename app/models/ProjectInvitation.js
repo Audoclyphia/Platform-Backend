@@ -67,10 +67,21 @@ const deleteInvitation = async (id, queryFn = query) => {
     return Boolean(result.rows[0]);
 };
 
+const deleteProjectInvitationsByProject = async (projectId, queryFn = query) => {
+    const result = await queryFn(
+        `DELETE FROM project_invitations
+         WHERE project_id = $1
+         RETURNING id`,
+        [projectId]
+    );
+    return result.rowCount;
+};
+
 module.exports = {
     createProjectInvitation,
     findInvitationByToken,
     findProjectInvitationsByProject,
     deleteInvitationByEmailAndProject,
     deleteInvitation,
+    deleteProjectInvitationsByProject,
 };

@@ -313,6 +313,31 @@ const deleteRepositoryByInstallationAndGithub = async ({ installationId, githubR
 	return Boolean(result.rows[0]);
 };
 
+const removeRepositoriesFromProject = async (projectId, queryFn = query, deleteDocumentationConfigFn = null) => {
+	// First, get all repository IDs in this project
+	const reposResult = await queryFn(
+		`SELECT id FROM repositories WHERE project_id = $1`,
+		[projectId]
+	);
+
+	// Delete documentation configs for each repository if function is provided
+	if (deleteDocumentationConfigFn) {
+		for (const repo of reposResult.rows) {
+			await deleteDocumentationConfigFn(repo.id, queryFn);
+		}
+	}
+
+	// Then unlink repositories from project
+	await queryFn(
+		`UPDATE repositories
+		 SET project_id = NULL,
+			 status = 'pending',
+			 updated_at = NOW()
+		 WHERE project_id = $1`,
+		[projectId]
+	);
+};
+
 /**
  * Hard-delete ALL repositories belonging to a given installation.
  * Used when the GitHub App is uninstalled from an account.
@@ -363,4 +388,5 @@ module.exports = {
 	deleteRepositoryByInstallationAndGithub,
 	disconnectRepositoriesByInstallationId,
 	deleteRepositoriesByInstallationId,
+	removeRepositoriesFromProject
 };

@@ -15,6 +15,7 @@ const {
 	deleteRepositoriesByInstallationId,
 } = require("../models/Repository");
 const { deleteGeneratedDocumentsByRepository } = require("../models/GeneratedDocument");
+const { deleteDocumentationConfigByRepository } = require("../models/DocumentationConfig");
 const { findProjectAccess } = require("../models/Project");
 const {
 	findGitHubInstallationById,
@@ -543,6 +544,7 @@ const getRepositoryInProject = async (
 
 const removeRepositoryFromProjectById = async ({ projectId, repositoryId }, queryFn = undefined) => {
 	const executeRemoval = async (fn) => {
+		await deleteDocumentationConfigByRepository(repositoryId, fn);
 		await deleteGeneratedDocumentsByRepository(repositoryId, fn);
 		return deleteRepositoryFromProject({
 			projectId,
@@ -562,6 +564,11 @@ const removeRepositoryFromProjectById = async ({ projectId, repositoryId }, quer
 	}
 
 	return true;
+};
+
+const unlinkRepositoriesFromProject = async (projectId, queryFn = undefined) => {
+	const RepositoryModel = require("../models/Repository");
+	return RepositoryModel.removeRepositoriesFromProject(projectId, queryFn, deleteDocumentationConfigByRepository);
 };
 
 /**
@@ -612,4 +619,5 @@ module.exports = {
 	removeRepositoryFromProjectById,
 	deleteInstallationData,
 	updateRepositoryStatus,
+	unlinkRepositoriesFromProject
 };

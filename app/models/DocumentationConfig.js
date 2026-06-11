@@ -26,7 +26,18 @@ const upsertDocumentationConfig = async ({ repositoryId, config }) => {
 	return result.rows[0] || null;
 };
 
+const deleteDocumentationConfigByRepository = async (repositoryId, queryFn = query) => {
+	const result = await queryFn(
+		`DELETE FROM documentation_configs
+		 WHERE repository_id = $1
+		 RETURNING id`,
+		[repositoryId]
+	);
+	return result.rowCount;
+};
+
 module.exports = {
 	findDocumentationConfigByRepositoryId,
 	upsertDocumentationConfig,
+	deleteDocumentationConfigByRepository,
 };
