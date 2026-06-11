@@ -3,6 +3,7 @@ const { authenticate } = require("../middleware/auth");
 const { createRateLimiter } = require("../middleware/rateLimiter");
 const {
     listAvailableRepositoriesHandler,
+    listAllRepositoriesHandler,
     getRepositoryByIdHandler,
 } = require("../controllers/repositoryController");
 
@@ -18,6 +19,7 @@ const repositoryRateLimiter = createRateLimiter({
 // NOTE: Internal sync is now handled via RabbitMQ (platform.sync.request queue)
 // See consumers/platformSyncConsumer.js for async message handling
 router.get("/available", repositoryRateLimiter, authenticate, listAvailableRepositoriesHandler);
+router.get("/all", repositoryRateLimiter, authenticate, listAllRepositoriesHandler);
 router.get("/:repositoryId", repositoryRateLimiter, authenticate, getRepositoryByIdHandler);
 
 module.exports = router;

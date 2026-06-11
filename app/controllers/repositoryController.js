@@ -6,6 +6,7 @@ const {
     addRepositoryToProject,
 	getRepositoriesByProject,
     getUnassignedRepositoriesByInstallation,
+    getAllRepositoriesByInstallation,
     getRepositoryById,
 	getRepositoryInProject,
     removeRepositoryFromProjectById,
@@ -72,6 +73,24 @@ const listAvailableRepositoriesHandler = asyncHandler(async (req, res) => {
     return successResponse(res, repositories, "Available repositories fetched");
 });
 
+const listAllRepositoriesHandler = asyncHandler(async (req, res) => {
+    const installationId = Number.parseInt(
+        req.query.installationId ?? req.query.installation_id,
+        10
+    );
+    
+    if (Number.isNaN(installationId)) {
+        return successResponse(res, [], "No installation ID provided");
+    }
+
+    const repositories = await getAllRepositoriesByInstallation({
+        installationId,
+        userId: req.user.sub,
+    });
+
+    return successResponse(res, repositories, "All repositories fetched");
+});
+
 const getRepositoryByIdHandler = asyncHandler(async (req, res) => {
     const repository = await getRepositoryById({
         repositoryId: getRepositoryParam(req),
@@ -105,6 +124,7 @@ module.exports = {
     addRepositoryHandler,
     listRepositoriesHandler,
     listAvailableRepositoriesHandler,
+    listAllRepositoriesHandler,
     getRepositoryByIdHandler,
     getRepositoryHandler,
     removeRepositoryHandler,

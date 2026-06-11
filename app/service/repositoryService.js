@@ -8,6 +8,7 @@ const {
 	findUnassignedRepositoryByInstallationAndGithub,
 	findUnassignedRepositoryByInstallationAndGithubForUser,
 	listUnassignedRepositoriesByInstallationIdForUser,
+	listAllRepositoriesByInstallationIdForUser,
 	findRepositoryInProject,
 	deleteRepositoryFromProject,
 	deleteRepositoryByInstallationAndGithub,
@@ -488,6 +489,27 @@ const getUnassignedRepositoriesByInstallation = async ({ installationId, userId 
 	});
 };
 
+const getAllRepositoriesByInstallation = async ({ installationId, userId }) => {
+	const parsedInstallationId = parseInteger(installationId);
+	if (!parsedInstallationId) {
+		throw createHttpError("installation_id is required", 400);
+	}
+
+	if (!isValidUUID(userId)) {
+		throw createHttpError("Authenticated user is required", 401);
+	}
+
+	await ensureUserOwnsInstallation({
+		installationId: parsedInstallationId,
+		userId,
+	});
+
+	return listAllRepositoriesByInstallationIdForUser({
+		installationId: parsedInstallationId,
+		userId,
+	});
+};
+
 const getRepositoryById = async ({ repositoryId, userId }) => {
 	if (!isValidUUID(userId)) {
 		throw createHttpError("Authenticated user is required", 401);
@@ -607,6 +629,7 @@ module.exports = {
 	addRepositoryToProject,
 	getRepositoriesByProject,
 	getUnassignedRepositoriesByInstallation,
+	getAllRepositoriesByInstallation,
 	getRepositoryById,
 	getRepositoryInProject,
 	removeRepositoryFromProjectById,
