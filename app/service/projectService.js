@@ -357,6 +357,21 @@ const getProjectMembers = async ({ projectId, userId }) => {
 		findProjectInvitationsByProject(projectId),
 	]);
 
+	// Generate display_name from email if null for existing users
+	const membersWithNames = members.map((member) => {
+		if (!member.display_name && member.email) {
+			const emailLocalPart = member.email.split('@')[0];
+			const generatedName = emailLocalPart
+				.charAt(0).toUpperCase() + emailLocalPart.slice(1)
+				.replace(/[._]/g, ' ');
+			return {
+				...member,
+				display_name: generatedName,
+			};
+		}
+		return member;
+	});
+
 	const pendingMembers = pendingInvitations.map((inv) => ({
 		user_id: inv.email,
 		project_id: inv.project_id,
@@ -369,7 +384,7 @@ const getProjectMembers = async ({ projectId, userId }) => {
 		expires_at: inv.expires_at,
 	}));
 
-	return [...members, ...pendingMembers];
+	return [...membersWithNames, ...pendingMembers];
 };
 
 const addMemberToProject = async ({ projectId, userId, payload }) => {

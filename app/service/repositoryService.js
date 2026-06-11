@@ -233,6 +233,7 @@ const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined
 			isPrivate: normalized.isPrivate,
 			isSupported,
 			status: payload.status || "pending",
+			lastSyncedAt: new Date(),
 			queryFn,
 		});
 	}
@@ -246,6 +247,7 @@ const createOrUpdateUnassignedRepository = async ({ payload, queryFn = undefined
 		isPrivate: normalized.isPrivate,
 		isSupported,
 		status: payload.status || "pending",
+		lastSyncedAt: new Date(),
 		queryFn,
 	});
 };

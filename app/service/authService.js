@@ -66,9 +66,18 @@ const signupWithEmailPassword = async ({ email, password, displayName }) => {
 
 	const passwordHash = await hashPassword(password);
 
+	// Generate display name from email if not provided
+	const generatedDisplayName = displayName || (() => {
+		const emailLocalPart = normalizedEmail.split('@')[0];
+		// Capitalize first letter and replace dots/underscores with spaces
+		return emailLocalPart
+			.charAt(0).toUpperCase() + emailLocalPart.slice(1)
+			.replace(/[._]/g, ' ');
+	})();
+
 	return createUser({
 		email: normalizedEmail,
-		displayName: displayName || null,
+		displayName: generatedDisplayName,
 		avatarUrl: null,
 		passwordHash,
 	});
