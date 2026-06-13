@@ -1,5 +1,9 @@
 const logger = require("../utils/logger");
 const { updateRepositoryStatus } = require("../service/repositoryService");
+const {
+	findRepositoryById,
+	findRepositoryByFullName,
+} = require("../models/Repository");
 const mqService = require("../service/mqService");
 const { MQ_AUDOC_BACKEND_QUEUE } = require("../config/constants");
 
@@ -38,6 +42,25 @@ async function handleBackendQueueMessage(payload, context) {
 	// Proto enums arrive as uppercase strings ("INDEXING", "GENERATING", "INDEXED").
 	// The DB stores lowercase ("indexing", "generating", "indexed").
 	const normalizedStatus = String(state).toLowerCase();
+
+	// Idempotency check: if repository is already in the target state, skip the update
+	// This handles duplicate messages from external services without errors
+	const isValidUUID = (id) => {
+		const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+		return id && uuidRegex.test(String(id));
+	};
+
+	const existing = isValidUUID(repo_id)
+		? await findRepositoryById(repo_id)
+		: await findRepositoryByFullName(repo_id);
+
+	if (existing && existing.status === normalizedStatus) {
+		logger.info(
+			{ correlationId, repoId: repo_id, state: normalizedStatus },
+			"[BackendQueue] Repository already in target state - skipping (idempotent no-op)"
+		);
+		return existing;
+	}
 
 	const updated = await updateRepositoryStatus({
 		repoId: repo_id,

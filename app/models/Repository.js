@@ -13,6 +13,7 @@ const createRepository = async ({
 	isSupported,
 	isMain,
 	status,
+	lastSyncedAt,
 	queryFn = query,
 }) => {
 	const result = await queryFn(
@@ -407,6 +408,7 @@ module.exports = {
 	deleteRepositoryFromProject,
 	deleteRepositoryByInstallationAndGithub,
 	disconnectRepositoriesByInstallationId,
+	REPOSITORY_COLUMNS,
 	deleteRepositoriesByInstallationId,
 	removeRepositoriesFromProject
 };

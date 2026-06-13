@@ -14,6 +14,7 @@ const {
 	deleteRepositoryByInstallationAndGithub,
 	disconnectRepositoriesByInstallationId,
 	deleteRepositoriesByInstallationId,
+	REPOSITORY_COLUMNS,
 } = require("../models/Repository");
 const { deleteGeneratedDocumentsByRepository } = require("../models/GeneratedDocument");
 const { deleteDocumentationConfigByRepository } = require("../models/DocumentationConfig");
@@ -452,9 +453,50 @@ const addRepositoryToProject = async ({ projectId, payload, userId, queryFn = un
 			  });
 
 		if (unassignedRepository) {
-
 			return updateRepository({
 				repositoryId: unassignedRepository.id,
+				projectId,
+				status: requestedStatus,
+				isMain,
+				queryFn,
+			});
+		}
+
+		// If no unassigned repository found, try to find ANY repository with this installation/github_id
+		// This handles the case where a repository wasn't properly unassigned (status still "indexed")
+		const anyRepository = await (queryFn || query)(
+			`SELECT ${REPOSITORY_COLUMNS}
+			 FROM repositories
+			 WHERE installation_id = $1
+			 AND github_repo_id = $2
+			 LIMIT 1`,
+			[normalized.installationId, normalized.githubRepoId]
+		);
+
+		if (anyRepository.rows[0]) {
+			const repo = anyRepository.rows[0];
+
+			// If the repository is already assigned to this project, just return it
+			if (repo.project_id === projectId) {
+				logger.info(
+					{ repositoryId: repo.id, projectId },
+					"[addRepositoryToProject] Repository already assigned to this project"
+				);
+				return repo;
+			}
+
+			// If assigned to a different project, throw an error
+			if (repo.project_id) {
+				throw createHttpError("Repository is already assigned to another project", 409);
+			}
+
+			// Otherwise, update the project assignment
+			logger.warn(
+				{ repositoryId: repo.id, currentStatus: repo.status },
+				"[addRepositoryToProject] Repository found with unexpected status, updating project assignment"
+			);
+			return updateRepository({
+				repositoryId: repo.id,
 				projectId,
 				status: requestedStatus,
 				isMain,

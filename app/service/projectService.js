@@ -57,6 +57,15 @@ const normalizeProjectInput = (payload = {}) => ({
 });
 
 const ensureProjectAccess = async ({ projectId, userId }) => {
+	const isValidUUID = (id) => {
+		const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+		return id && uuidRegex.test(String(id));
+	};
+
+	if (!isValidUUID(projectId)) {
+		throw createHttpError("Invalid project ID format", 400);
+	}
+
 	const project = await findProjectAccess({ projectId, userId });
 	if (!project) {
 		throw createHttpError("Project not found", 404);

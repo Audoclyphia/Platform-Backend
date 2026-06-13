@@ -25,6 +25,15 @@ const createProject = async ({
 };
 
 const findProjectById = async (projectId) => {
+	const isValidUUID = (id) => {
+		const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+		return id && uuidRegex.test(String(id));
+	};
+
+	if (!isValidUUID(projectId)) {
+		return null;
+	}
+
 	const result = await query(
 		`SELECT ${PROJECT_COLUMNS}
 		 FROM projects
@@ -36,6 +45,15 @@ const findProjectById = async (projectId) => {
 };
 
 const findProjectAccess = async ({ projectId, userId }, queryFn = query) => {
+	const isValidUUID = (id) => {
+		const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+		return id && uuidRegex.test(String(id));
+	};
+
+	if (!isValidUUID(projectId)) {
+		return null;
+	}
+
 	const result = await queryFn(
 		`SELECT
 			${PREFIXED_PROJECT_COLUMNS},
