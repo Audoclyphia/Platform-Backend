@@ -4600,6 +4600,7 @@ $root.documentation = (function() {
          * @property {Object.<string,documentation.IFileContent>|null} [file_contents] UpdateTask file_contents
          * @property {Array.<documentation.IReadmeFile>|null} [current_readme_files] UpdateTask current_readme_files
          * @property {string|null} [config_id] UpdateTask config_id
+         * @property {string|null} [pr_review_body] UpdateTask pr_review_body
          */
 
         /**
@@ -4685,12 +4686,26 @@ $root.documentation = (function() {
          */
         UpdateTask.prototype.config_id = null;
 
+        /**
+         * UpdateTask pr_review_body.
+         * @member {string|null|undefined} pr_review_body
+         * @memberof documentation.UpdateTask
+         * @instance
+         */
+        UpdateTask.prototype.pr_review_body = null;
+
         // OneOf field names bound to virtual getters and setters
         var $oneOfFields;
 
         // Virtual OneOf for proto3 optional field
         Object.defineProperty(UpdateTask.prototype, "_config_id", {
             get: $util.oneOfGetter($oneOfFields = ["config_id"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        Object.defineProperty(UpdateTask.prototype, "_pr_review_body", {
+            get: $util.oneOfGetter($oneOfFields = ["pr_review_body"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -4740,6 +4755,8 @@ $root.documentation = (function() {
                     $root.documentation.ReadmeFile.encode(message.current_readme_files[i], writer.uint32(/* id 7, wireType 2 =*/58).fork()).ldelim();
             if (message.config_id != null && Object.hasOwnProperty.call(message, "config_id"))
                 writer.uint32(/* id 8, wireType 2 =*/66).string(message.config_id);
+            if (message.pr_review_body != null && Object.hasOwnProperty.call(message, "pr_review_body"))
+                writer.uint32(/* id 9, wireType 2 =*/74).string(message.pr_review_body);
             return writer;
         };
 
@@ -4831,6 +4848,10 @@ $root.documentation = (function() {
                     }
                 case 8: {
                         message.config_id = reader.string();
+                        break;
+                    }
+                case 9: {
+                        message.pr_review_body = reader.string();
                         break;
                     }
                 default:
@@ -4926,6 +4947,11 @@ $root.documentation = (function() {
                 if (!$util.isString(message.config_id))
                     return "config_id: string expected";
             }
+            if (message.pr_review_body != null && message.hasOwnProperty("pr_review_body")) {
+                properties._pr_review_body = 1;
+                if (!$util.isString(message.pr_review_body))
+                    return "pr_review_body: string expected";
+            }
             return null;
         };
 
@@ -4998,6 +5024,8 @@ $root.documentation = (function() {
             }
             if (object.config_id != null)
                 message.config_id = String(object.config_id);
+            if (object.pr_review_body != null)
+                message.pr_review_body = String(object.pr_review_body);
             return message;
         };
 
@@ -5057,6 +5085,11 @@ $root.documentation = (function() {
                 object.config_id = message.config_id;
                 if (options.oneofs)
                     object._config_id = "config_id";
+            }
+            if (message.pr_review_body != null && message.hasOwnProperty("pr_review_body")) {
+                object.pr_review_body = message.pr_review_body;
+                if (options.oneofs)
+                    object._pr_review_body = "pr_review_body";
             }
             return object;
         };
