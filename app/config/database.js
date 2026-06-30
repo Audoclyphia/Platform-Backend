@@ -82,6 +82,12 @@ const createSqlClient = (connectionString, options = {}) =>
 		max: parsePositiveInteger(process.env.DATABASE_POOL_MAX, 20),
 		connect_timeout: parsePositiveInteger(process.env.DATABASE_CONNECT_TIMEOUT_SEC, 10),
 		idle_timeout: parsePositiveInteger(process.env.DATABASE_IDLE_TIMEOUT_SEC, 20),
+		types: {
+			timestampWithoutTimezone: {
+				from: 1114,
+				parse: (value) => new Date(value + "Z"),
+			},
+		},
 	});
 
 let sql = createSqlClient(getInitialConnectionString());
