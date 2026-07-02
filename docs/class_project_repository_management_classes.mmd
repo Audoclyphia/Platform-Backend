@@ -1,0 +1,90 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction TB
+    
+    %% Group: Domain models (from app/models/)
+    namespace models {
+        %% source: Context #1 - app/models/Project.js
+        class Project
+        
+        %% source: Context #1 - app/models/ProjectMember.js
+        class ProjectMember
+        
+        %% source: Context #1 - app/models/ProjectInvitation.js
+        class ProjectInvitation
+        
+        %% source: Context #1 - app/models/Repository.js
+        class Repository
+        
+        %% source: Context #1 - app/models/GitHubInstallation.js
+        class GitHubInstallation
+    }
+    
+    %% Group: Services (from app/service/)
+    namespace services {
+        %% source: Context #1 - app/service/projectService.js
+        class ProjectService
+        
+        %% source: Context #1 - app/service/repositoryService.js
+        class RepositoryService
+        
+        %% source: Context #5 - RabbitMQService class definition
+        class RabbitMQService {
+            +connect()$
+            +publishProjectCreatedEvent(payload, options)$
+            +publishRepositoryAddedEvent(payload, options)$
+            +publishRepositoryRemovedEvent(payload, options)$
+            +publishProjectDeletedEvent(payload, options)$
+            +consumeBackendQueue(handler, options)$
+            +consumePlatformSync(handler, options)$
+            +decodeProtobufMessage(buffer, messageType)$
+            +close()$
+            +stopConsuming(queue)$
+        }
+    }
+    
+    %% Group: Controllers (from app/controllers/)
+    namespace controllers {
+        %% source: Context #1 - app/controllers/projectController.js
+        class ProjectController
+        
+        %% source: Context #1 - app/controllers/repositoryController.js
+        class RepositoryController
+        
+        %% source: Context #1 - app/controllers/invitationController.js
+        class InvitationController
+        
+        %% source: Context #1 - app/controllers/githubController.js
+        class GitHubController
+    }
+    
+    %% Model relationships (inferred from cluster descriptions)
+    %% source: Context #2 - Cluster_15, Cluster_24
+    Project "1" -- "0..*" ProjectMember : has members
+    
+    %% source: Context #2 - Cluster_19
+    Project "1" -- "0..*" ProjectInvitation : has invitations
+    
+    %% source: Context #2 - Cluster_10, Cluster_8
+    Project "1" -- "0..*" Repository : has repositories
+    
+    %% source: Context #2 - Cluster_1, Cluster_13
+    Repository "0..*" --> "0..1" GitHubInstallation : associated with
+    
+    %% Controller to Service dependencies
+    %% source: Context #2 - Cluster_8, Cluster_5
+    ProjectController ..> ProjectService : uses
+    ProjectService ..> Project : manages
+    RepositoryController ..> RepositoryService : uses
+    RepositoryService ..> Repository : manages
+    InvitationController ..> ProjectInvitation : manages
+    GitHubController ..> GitHubInstallation : manages
+    
+    %% RabbitMQ message queue dependencies
+    %% source: Context #5 - RabbitMQService methods
+    %% source: Context #2 - Cluster_3
+    RabbitMQService ..> Project : publishes events
+    RabbitMQService ..> Repository : publishes events

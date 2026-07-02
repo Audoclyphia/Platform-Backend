@@ -1,0 +1,71 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    %% Authentication & Authorization Classes
+    direction TB
+
+    namespace models {
+        class User {
+            %% Auth domain entity representing user accounts
+        }
+        class OAuthProvider {
+            %% Stores OAuth provider tokens and linked accounts
+        }
+        class RefreshToken {
+            %% Manages refresh tokens for session persistence
+        }
+    }
+
+    namespace controllers {
+        class AuthController {
+            %% Handles signup, login, logout, token refresh
+        }
+        class OAuthController {
+            %% Manages OAuth provider login and token exchange
+        }
+    }
+
+    namespace services {
+        class AuthService {
+            %% Business logic for authentication flows
+        }
+        class OAuthService {
+            %% Handles OAuth provider integration and token management
+        }
+    }
+
+    namespace middleware {
+        class AuthMiddleware {
+            %% Validates JWT tokens and user access
+        }
+    }
+
+    namespace utils {
+        class JwtUtils {
+            %% Creates and verifies JSON Web Tokens
+        }
+        class EncryptionUtils {
+            %% Handles password hashing and verification
+        }
+    }
+
+    %% Relationships based on typical auth flows
+    AuthController --> AuthService : delegates auth logic
+    AuthController --> AuthMiddleware : uses for validation
+    AuthController --> JwtUtils : generates tokens
+    AuthController --> EncryptionUtils : verifies passwords
+
+    OAuthController --> OAuthService : delegates OAuth logic
+    OAuthController --> AuthMiddleware : uses for validation
+    OAuthController --> JwtUtils : generates tokens
+
+    AuthService --> User : creates/authenticates users
+    AuthService --> RefreshToken : manages token lifecycle
+    AuthService --> JwtUtils : creates tokens
+    AuthService --> EncryptionUtils : handles passwords
+
+    OAuthService --> OAuthProvider : manages provider accounts
+    OAuthService --> User : links OAuth accounts to users
+    OAuthService --> JwtUtils : creates tokens

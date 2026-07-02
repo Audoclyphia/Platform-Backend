@@ -1,0 +1,1159 @@
+openapi: 3.0.3
+info:
+  title: API Documentation
+  description: Auto-generated API documentation
+  version: 1.0.0
+paths:
+  /logout:
+    post:
+      summary: User logout endpoint
+      description: Performs user logout by invalidating session tokens. Based on limited
+        code snippets.
+      operationId: logoutUser
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - refreshToken
+              properties:
+                refreshToken:
+                  type: string
+                  description: Refresh token for logout
+            example:
+              refreshToken: sample_refresh_token
+  /me:
+    get:
+      summary: Retrieve authenticated user profile
+      description: Returns the profile of the currently authenticated user.
+      operationId: getMe
+      tags:
+      - User
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+    patch:
+      summary: Update user profile
+      description: Updates current user profile with payload validation. Requires
+        authentication.
+      operationId: updateMe
+      tags:
+      - User
+      responses:
+        '200':
+          description: Profile updated successfully
+        '400':
+          description: Invalid request payload
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - profileUpdate
+              properties:
+                profileUpdate:
+                  type: object
+                  description: Placeholder for profile update data (schema not fully
+                    defined due to limited context)
+            example:
+              profileUpdate: {}
+  /refresh:
+    post:
+      summary: Handles user refresh token request.
+      description: Endpoint to refresh user authentication token.
+      operationId: refreshToken
+      tags:
+      - Auth
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - refreshToken
+              properties:
+                refreshToken:
+                  type: string
+                  description: Refresh token value
+            example:
+              refreshToken: example-refresh-token
+  /login:
+    post:
+      summary: Handles user login
+      description: Authenticates a user by validating credentials against the system.
+      operationId: userLogin
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Login successful
+        '400':
+          description: Invalid request parameters
+        '401':
+          description: Authentication failed
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  description: User email or username for authentication
+                password:
+                  type: string
+                  description: User password for authentication
+            example:
+              email: user@example.com
+              password: password123
+  /signin:
+    post:
+      summary: Handles user signin
+      description: Authenticates user with credentials via POST request. Schema inferred.
+      operationId: signin
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  description: User email address
+                password:
+                  type: string
+                  description: User password
+            example:
+              email: user@example.com
+              password: securepassword
+  /register:
+    post:
+      summary: Register a new user
+      description: Creates a new user account with provided credentials.
+      operationId: registerUser
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: User registered successfully
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  description: User email address
+                password:
+                  type: string
+                  description: User password
+            example:
+              email: user@example.com
+              password: securepassword
+  /signup:
+    post:
+      summary: Handles user signup via POST request
+      description: User registration endpoint. Request body validation required. Schema
+        not fully detailed in context.
+      operationId: signupUser
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Signup successful
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties: {}
+  /installations:
+    post:
+      summary: Link or create GitHub installation
+      description: Handles POST requests to /installations for linking installations.
+      operationId: linkInstallation
+      tags:
+      - Installations
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties: {}
+    get:
+      summary: List user installations
+      description: Retrieves a list of installations for the authenticated user.
+      operationId: listUserInstallations
+      tags:
+      - installations
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: Authorization
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Bearer token for authentication
+  /health:
+    get:
+      summary: Health check endpoint
+      description: Checks and returns the server health status
+      operationId: healthCheck
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Server health status returned
+  /:token/accept:
+    post:
+      summary: Accept an invitation by token
+      description: Accepts an invitation using the provided token. Requires authentication.
+      operationId: acceptInvitation
+      tags:
+      - Invitations
+      responses:
+        '200':
+          description: Invitation accepted successfully
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Unique invitation token
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+  /:token:
+    get:
+      summary: Handles GET requests to retrieve an invitation by its token.
+      description: Retrieves an invitation using a unique token to identify it.
+      operationId: getInvitationByToken
+      tags:
+      - Invitations
+      responses:
+        '200':
+          description: Invitation retrieved successfully
+        '400':
+          description: Invalid token format
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Unique invitation token
+  /:notificationId/read:
+    patch:
+      summary: Marks a notification as read.
+      description: Marks the specified notification as read for the authenticated
+        user.
+      operationId: markNotificationAsRead
+      tags:
+      - Notifications
+      responses:
+        '200':
+          description: Notification marked as read successfully
+        '400':
+          description: Invalid notification ID or bad request
+        '401':
+          description: Unauthorized access
+        '500':
+          description: Internal server error
+      parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: Unique identifier of the notification
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /github/signup:
+    post:
+      summary: Create new GitHub account via OAuth
+      description: Creates GitHub account via OAuth. Schema inferred from code.
+      operationId: githubSignup
+      tags:
+      - OAuth
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: OAuth authorization code from GitHub (inferred)
+            example:
+              code: example_code
+  /github/token:
+    post:
+      summary: Retrieve GitHub access token via OAuth
+      description: Exchanges GitHub authorization code for an access token to authenticate
+        user login.
+      operationId: githubTokenLogin
+      tags:
+      - OAuth
+      responses:
+        '200':
+          description: Success, returns access token
+        '400':
+          description: Bad request, invalid or missing payload
+        '401':
+          description: Unauthorized, authentication failed
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /google/login:
+    post:
+      summary: Handles POST requests to log in using Google.
+      description: Authenticates user via Google OAuth by validating an OAuth code
+        payload.
+      operationId: googleLogin
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: OAuth code from Google
+            example:
+              code: example_oauth_code
+  /google/signup:
+    post:
+      summary: Handles POST requests to create a new Google account.
+      description: Creates a new user account using Google OAuth authorization code.
+      operationId: googleSignup
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Account created successfully
+        '400':
+          description: Invalid OAuth code or request payload
+        '401':
+          description: Unauthorized or missing credentials
+        '500':
+          description: Internal server error during account creation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: OAuth authorization code from Google
+            example:
+              code: example_oauth_code
+  /:projectId/members:
+    post:
+      summary: Adds a member to a project.
+      description: Adds a member to the specified project.
+      operationId: addProjectMember
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The unique identifier of the project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - userId
+              properties:
+                userId:
+                  type: string
+                  description: The ID of the user to add as a member.
+            example:
+              userId: user123
+    get:
+      summary: Lists project members.
+      description: Retrieves a list of members associated with the specified project.
+      operationId: listProjectMembers
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier.
+  /:projectId/repos:
+    post:
+      summary: Adds a repository to a project.
+      description: Adds a repository to the specified project. Requires authentication
+        and payload validation.
+      operationId: addProjectRepository
+      tags:
+      - projects
+      responses:
+        '201':
+          description: Repository added successfully
+        '400':
+          description: Invalid request payload
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Project not found
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - url
+              properties:
+                url:
+                  type: string
+                  description: Repository URL
+                name:
+                  type: string
+                  description: Repository name
+                description:
+                  type: string
+                  description: Repository description
+            example:
+              url: https://github.com/user/repo
+              name: my-repo
+    get:
+      summary: Lists repositories for a project
+      description: Returns a list of repositories belonging to the specified project.
+      operationId: listProjectRepositories
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: List of repositories retrieved successfully
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Unique project identifier
+  /:projectId:
+    delete:
+      summary: Deletes a project
+      description: Deletes a project by its ID. Requires authentication.
+      operationId: deleteProject
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Project deleted successfully
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The ID of the project to delete
+    get:
+      summary: Get project by ID
+      description: Retrieves project details using the provided project ID.
+      operationId: getProjectById
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+    patch:
+      summary: Update a project by ID
+      description: Handle PATCH requests to update project details for a given project
+        ID.
+      operationId: updateProjectById
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Project updated successfully
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized access
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Unique project identifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - unknown
+              properties:
+                unknown:
+                  type: string
+                  description: Field description
+            example:
+              unknown: example value
+  /:projectId/repos/:repoId/documents/:documentId:
+    get:
+      summary: Gets a specific generated documentation document
+      description: Retrieves a single documentation document by ID from the vector
+        store for the specified project and repository.
+      operationId: getGeneratedDocument
+      tags:
+      - Documents
+      responses:
+        '200':
+          description: Successful response with document content and metadata
+        '401':
+          description: Unauthorized
+        '404':
+          description: Document not found
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      - name: repoId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Repository identifier
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Document identifier
+  /:projectId/repos/:repoId/config:
+    get:
+      summary: Gets the configuration of a repository.
+      description: Retrieves the configuration details for a specific repository within
+        a project.
+      operationId: getRepositoryConfig
+      tags:
+      - Repositories
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      - name: repoId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Repository identifier
+    put:
+      summary: Updates the configuration of a repository.
+      description: Updates the configuration settings for a specific repository within
+        a project.
+      operationId: updateRepositoryConfig
+      tags:
+      - Repository Configuration
+      responses:
+        '200':
+          description: Configuration updated successfully
+        '400':
+          description: Invalid request payload
+        '401':
+          description: Unauthorized access
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      - name: repoId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Repository identifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - config
+              properties:
+                config:
+                  type: object
+                  description: Repository configuration settings (schema based on
+                    validation payload, see code context)
+            example:
+              config:
+                key: value
+  /:projectId/repos/:repoId:
+    get:
+      summary: Gets a specific repository for a project.
+      description: Retrieves a specific repository within a project by its ID.
+      operationId: getRepositoryForProject
+      tags:
+      - Repositories
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      - name: repoId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Repository identifier
+    delete:
+      summary: Deletes a repository from a project.
+      description: Removes a repository associated with a project.
+      operationId: deleteProjectRepository
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      - name: repoId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Repository identifier
+  /:projectId/repos/:repoId/documents:
+    get:
+      summary: Lists generated documentation documents for a repository.
+      description: Retrieves a list of generated documentation documents for a specific
+        repository, with optional filtering by document type and output format.
+      operationId: listGeneratedDocuments
+      tags:
+      - Documents
+      responses:
+        '200':
+          description: Success - list of generated documents
+        '401':
+          description: Unauthorized
+        '429':
+          description: Rate limit exceeded
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The project identifier
+      - name: repoId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The repository identifier
+      - name: doc_type
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter by document type
+      - name: output_format
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter by output format
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 100
+        description: Maximum number of documents to return
+  /:projectId/members/:userId:
+    delete:
+      summary: Deletes a member from a project.
+      description: Removes a user from project membership.
+      operationId: removeProjectMember
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: Project identifier
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: User identifier
+    patch:
+      summary: Updates a member's role in a project.
+      description: Updates the role of a member in the specified project.
+      operationId: updateProjectMemberRole
+      tags:
+      - Projects
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Project identifier
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: User identifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - role
+              properties:
+                role:
+                  type: string
+                  description: New role for the member
+            example:
+              role: admin
+  /all:
+    get:
+      summary: Lists all repositories
+      description: Returns a list of all repositories in the system. Requires authentication
+        and is rate-limited.
+      operationId: listAllRepositories
+      tags:
+      - Repositories
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+  /available:
+    get:
+      summary: Lists available repositories
+      description: Retrieves a list of available repositories for the authenticated
+        user.
+      operationId: listAvailableRepositories
+      tags:
+      - Repositories
+      responses:
+        '200':
+          description: Success
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+  /notifications/language-validation:
+    post:
+      summary: Handles language validation for notifications.
+      description: Endpoint for language validation; schema based on limited context.
+      operationId: postLanguageValidationNotification
+      tags:
+      - Notifications
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                language:
+                  type: string
+                  description: Language code for validation
+            example:
+              language: en
+  /github/login:
+    post:
+      summary: Login using GitHub OAuth
+      description: Handles GitHub OAuth login, validates code and manages account
+        access.
+      operationId: githubLogin
+      tags:
+      - Authentication
+      responses:
+        '200':
+          description: Login successful
+        '400':
+          description: Invalid OAuth code or request
+        '401':
+          description: Authentication failed
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: OAuth authorization code from GitHub
+            example:
+              code: github_oauth_code_example
+  /google/token:
+    post:
+      summary: Retrieve Google login access token
+      description: Handles POST requests to retrieve an access token for Google login.
+        Request body schema is inferred.
+      operationId: googleTokenLogin
+      tags:
+      - OAuth
+      responses:
+        '200':
+          description: Success
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: Google OAuth authorization code
+            example:
+              code: example_code
+  /:repositoryId:
+    get:
+      summary: Retrieves a repository by its ID.
+      description: Fetches and returns details for a specific repository identified
+        by its unique ID.
+      operationId: getRepositoryById
+      tags:
+      - repositories
+      responses:
+        '200':
+          description: Successful retrieval of repository details.
+        '401':
+          description: User not authenticated. Requires valid authentication credentials.
+        '404':
+          description: Repository not found with the provided ID.
+        '429':
+          description: Rate limit exceeded for repository access.
+        '500':
+          description: Internal server error.
+      parameters:
+      - name: repositoryId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The unique identifier of the repository to retrieve.
+tags:
+- name: Auth
+- name: Authentication
+- name: Documents
+- name: Health
+- name: Installations
+- name: Invitations
+- name: Notifications
+- name: OAuth
+- name: Projects
+- name: Repositories
+- name: Repository Configuration
+- name: User
+- name: installations
+- name: projects
+- name: repositories

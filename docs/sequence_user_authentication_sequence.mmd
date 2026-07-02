@@ -1,0 +1,83 @@
+sequenceDiagram
+    %% source: Context #1 (repository overview)
+    %% source: Context #7 (Semantic Search Results)
+    %% source: Context #8 (Code Graph Data)
+    %% source: Context #1 (file list)
+    %% source: Context #7 (OAuth endpoints)
+    %% source: Context #1 (file list for controllers and services)
+    %% source: Context #1 (file list for models)
+    %% source: Context #1 (file list for utils)
+    %% source: Context #7 (OAuthProvider model functions)
+    %% source: Context #8 (auth routes endpoints)
+
+    participant User as "User"
+    participant OAuthRoutes as "OAuth Routes"
+    participant AuthRoutes as "Auth Routes"
+    participant OAuthController as "OAuth Controller"
+    participant AuthController as "Auth Controller"
+    participant OAuthService as "OAuth Service"
+    participant AuthService as "Auth Service"
+    participant Models as "Models (User#59; OAuthProvider#59; RefreshToken)"
+    participant JWTUtil as "JWT Utility"
+
+    %% OAuth Login Flow (GitHub/Google)
+    note over User, JWTUtil: OAuth Login Flow (GitHub or Google)
+    alt GitHub Login
+        User->>OAuthRoutes: POST /github/login
+        OAuthRoutes->>OAuthController: handleGitHubLogin
+        OAuthController->>OAuthService: loginWithGitHub
+        OAuthService->>Models: findOrCreateUser
+        Models-->>OAuthService: user
+        OAuthService->>Models: findOrCreateOAuthProvider
+        Models-->>OAuthService: oauthProvider
+        OAuthService->>JWTUtil: generateTokens
+        JWTUtil-->>OAuthService: tokens
+        OAuthService-->>OAuthController: tokens
+        OAuthController-->>OAuthRoutes: tokens
+        OAuthRoutes-->>User: tokens
+    else Google Login
+        User->>OAuthRoutes: POST /google/login
+        OAuthRoutes->>OAuthController: handleGoogleLogin
+        OAuthController->>OAuthService: loginWithGoogle
+        OAuthService->>Models: findOrCreateUser
+        Models-->>OAuthService: user
+        OAuthService->>Models: findOrCreateOAuthProvider
+        Models-->>OAuthService: oauthProvider
+        OAuthService->>JWTUtil: generateTokens
+        JWTUtil-->>OAuthService: tokens
+        OAuthService-->>OAuthController: tokens
+        OAuthController-->>OAuthRoutes: tokens
+        OAuthRoutes-->>User: tokens
+    end
+
+    %% Token Refresh Flow
+    note over User, JWTUtil: Token Refresh Flow
+    User->>AuthRoutes: POST /auth/refresh
+    AuthRoutes->>AuthController: handleRefreshToken
+    AuthController->>AuthService: refreshToken
+    AuthService->>Models: findRefreshToken
+    Models-->>AuthService: refreshToken
+    AuthService->>JWTUtil: generateAccessToken
+    JWTUtil-->>AuthService: accessToken
+    AuthService-->>AuthController: accessToken
+    AuthController-->>AuthRoutes: accessToken
+    AuthRoutes-->>User: accessToken
+
+    %% Logout Flow
+    note over User, JWTUtil: Logout Flow
+    User->>AuthRoutes: POST /auth/logout
+    AuthRoutes->>AuthController: handleLogout
+    AuthController->>AuthService: logout
+    AuthService->>Models: revokeRefreshToken
+    Models-->>AuthService: success
+    AuthService-->>AuthController: success
+    AuthController-->>AuthRoutes: success
+    AuthRoutes-->>User: success
+
+    %% Note: The diagram covers OAuth login (GitHub/Google), token refresh, and logout
+    %% Participants are grounded in repository context files
+    %% Models include User, OAuthProvider, RefreshToken from context #1 file list
+    %% JWT utility from context #1 file list (app/utils/jwt.js)
+    %% Services: authService.js, oauthService.js from context #1 file list
+    %% Controllers: authController.js, oauthController.js from context #1 file list
+    %% Routes: oauth.routes.js, auth.routes.js from context #1 file list

@@ -1,0 +1,38 @@
+sequenceDiagram
+    autonumber
+    %% Diagram shows repository synchronization flow
+    %% Source: context #1 (entry point), #5 (RabbitMQService), #8 (service functions) and cluster descriptions.
+    
+    %% Participants based on context:
+    %% GitHubIntegrationService - external actor that sends sync requests (context #1, cluster #30)
+    %% platformSyncConsumer - consumer for platform sync requests (context #1, cluster #30)
+    %% backendQueueConsumer - consumer for repository state updates (context #1, cluster #28)
+    %% RabbitMQService - message queue service (context #5)
+    %% repositoryService - service for repository operations (context #8)
+    
+    participant GH_Integration as GitHub Integration Service
+    participant Platform_Sync as platformSyncConsumer
+    participant Backend_Queue as backendQueueConsumer
+    participant MQ_Service as RabbitMQService
+    participant Repo_Service as repositoryService
+    
+    %% Start of server initialization (context #1) - shown as note, not messages
+    note over MQ_Service,Repo_Service: Server starts and initializes consumers (context #1)
+    
+    %% Flow 1: Platform Sync Request from GitHub Integration Service (context #1, cluster #30)
+    GH_Integration->>MQ_Service: PlatformSyncRequest message
+    MQ_Service->>Platform_Sync: deliver consumed message
+    %% Processing the sync request (context #1: "This listens for PlatformSyncRequest messages")
+    Platform_Sync->>Repo_Service: process sync request
+    Repo_Service-->>Platform_Sync: sync result
+    Platform_Sync->>MQ_Service: publish acknowledgement
+    MQ_Service->>GH_Integration: deliver acknowledgement
+    
+    %% Flow 2: Repository State Updates (context #1, cluster #28)
+    %% Note: The indexing pipeline/multi-agent system is not explicitly named as a participant
+    %% but is referenced in comments and cluster descriptions.
+    note over Backend_Queue: Receives RepositoryStateUpdate from indexing pipeline
+    Backend_Queue->>MQ_Service: consume backend queue message
+    MQ_Service->>Backend_Queue: deliver RepositoryStateUpdate
+    Backend_Queue->>Repo_Service: update repository state
+    Repo_Service-->>Backend_Queue: state updated
