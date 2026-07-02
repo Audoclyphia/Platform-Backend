@@ -1,0 +1,71 @@
+sequenceDiagram
+    %% Title: Project Invitation Sequence
+    %% Source: Repository context - Platform-Backend
+    %% Scope: Project invitation flow including creating invitations, sending notifications, and accepting invites
+
+    autonumber
+
+    %% Participants grounded in repository context
+    participant Client as "Client"
+    participant InvRoutes as "Invitation Routes"
+    participant InvController as "Invitation Controller"
+    participant InvModel as "ProjectInvitation Model"
+    participant EmailService as "Email Service"
+    participant ProjMember as "ProjectMember Model"
+
+    %% Flow 1: Creating an Invitation
+    Client->>InvRoutes: POST /invitations
+    activate InvRoutes
+    InvRoutes->>InvController: createInvitation()
+    activate InvController
+
+    %% InvController creates invitation in database
+    InvController->>InvModel: create invitation
+    activate InvModel
+    InvModel-->>InvController: invitation created
+    deactivate InvModel
+
+    %% InvController sends notification via email
+    InvController->>EmailService: sendInvitationEmail()
+    activate EmailService
+    EmailService-->>InvController: notification sent
+    deactivate EmailService
+
+    InvController-->>InvRoutes: invitation created
+    deactivate InvController
+    InvRoutes-->>Client: success response
+    deactivate InvRoutes
+
+    %% Flow 2: Accepting an Invitation
+    Client->>InvRoutes: POST /invitations/accept
+    activate InvRoutes
+    InvRoutes->>InvController: acceptInvitation()
+    activate InvController
+
+    %% InvController validates invitation token
+    InvController->>InvModel: find invitation by token
+    activate InvModel
+    InvModel-->>InvController: invitation found
+    deactivate InvModel
+
+    %% InvController adds user to project
+    InvController->>ProjMember: addMember()
+    activate ProjMember
+    ProjMember-->>InvController: member added
+    deactivate ProjMember
+
+    %% InvController updates invitation status
+    InvController->>InvModel: update invitation status
+    activate InvModel
+    InvModel-->>InvController: status updated
+    deactivate InvModel
+
+    InvController-->>InvRoutes: invitation accepted
+    deactivate InvController
+    InvRoutes-->>Client: success response
+    deactivate InvRoutes
+
+    %% Notes for key decisions
+    note right of EmailService: Sends email notification to invited user
+    note right of ProjMember: Adds user as project member
+    note right of InvModel: Stores invitation with unique token

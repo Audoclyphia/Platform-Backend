@@ -1,0 +1,50 @@
+sequenceDiagram
+    %% Participants
+    actor User as "User"
+    participant Routes as "notificationRoutes"
+    participant Controller as "notificationController"
+    participant Model as "Notifications"
+
+    note over User, Model: Notification Handling Flow
+
+    %% Flow 1: Mark notification as read
+    User->>Routes: PATCH /notifications/:notificationId/read
+    activate Routes
+    Routes->>Controller: handleMarkRead(notificationId)
+    activate Controller
+    Controller->>Model: markNotificationAsRead(userId, notificationId)
+    activate Model
+    Model-->>Controller: success
+    deactivate Model
+    Controller-->>Routes: 200 OK
+    deactivate Controller
+    Routes-->>User: success response
+    deactivate Routes
+
+    %% Flow 2: Retrieve notifications for user
+    User->>Routes: GET /notifications
+    activate Routes
+    Routes->>Controller: handleGetNotifications(userId)
+    activate Controller
+    Controller->>Model: getNotificationsForUser(userId)
+    activate Model
+    Model-->>Controller: notifications array
+    deactivate Model
+    Controller-->>Routes: 200 OK with notifications
+    deactivate Controller
+    Routes-->>User: notifications list
+    deactivate Routes
+
+    %% Flow 3: Create notification
+    User->>Routes: POST /notifications
+    activate Routes
+    Routes->>Controller: handleCreateNotification(payload)
+    activate Controller
+    Controller->>Model: createNotification(userId, type, message, data)
+    activate Model
+    Model-->>Controller: created notification
+    deactivate Model
+    Controller-->>Routes: 201 Created
+    deactivate Controller
+    Routes-->>User: created notification
+    deactivate Routes
